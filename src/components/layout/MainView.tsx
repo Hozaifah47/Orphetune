@@ -1,3 +1,4 @@
+import { DiscoveryView } from "@/components/library/DiscoveryView";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { DownloadsView } from "@/components/search/DownloadsView";
 import { CollectionView } from "@/components/library/CollectionView";
@@ -18,9 +19,10 @@ function QueueView() {
 }
 
 const categories = [["songs","Songs"],["library","Albums"],["artists","Artists"],["liked","Liked songs"],["playlists","Playlists"]] as const;
-const titles = {home:"Home",songs:"Songs",library:"Albums",artists:"Artists",liked:"Liked songs",playlists:"Playlists",queue:"Queue",lyrics:"Lyrics",recent:"Recently played",downloads:"Download activity",search:"Search"};
+const titles = {discover:"Discover music",home:"Home",songs:"Songs",library:"Albums",artists:"Artists",liked:"Liked songs",playlists:"Playlists",queue:"Queue",lyrics:"Lyrics",recent:"Recently played",downloads:"Download activity",search:"Search"};
 
 export function MainView() {
+  const detail = useAppStore(s => s.detail);
   const query = useSearchStore(s => s.query);
   const currentView = useAppStore((s) => s.currentView);
 
@@ -39,6 +41,7 @@ export function MainView() {
           onClick={() => {if (v === "playlists") void selectPlaylist(null);useAppStore.getState().setView(v);}}>{label}</button>)}
       </nav>}
       {(currentView === "home" || currentView === "artists" || currentView === "songs" || currentView === "liked" || currentView === "recent") && <CollectionView key={currentView} view={currentView} />}
+      {currentView === "discover" && <DiscoveryView key={detail}/>}
       {currentView === "library" && <LibraryView />}
       {currentView === "downloads" && <DownloadsView />}
       {currentView === "search" && <SearchView key={query} />}

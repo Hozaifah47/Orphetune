@@ -42,11 +42,13 @@ export function CollectionView({view}: {view: keyof typeof headings}) {
   return <section className="flex min-h-0 flex-1 flex-col">
     {view !== "home" && <header className="flex flex-wrap items-center gap-3 px-6 py-4">
       {artist && <button className={button} onClick={() => {setArtist("");clear();}}>All artists</button>}
+      {artist && <button className={button} onClick={() => useAppStore.getState().setView("discover","artist:"+artist)}>Artist radio</button>}
       {artist && <h2 className="text-lg font-semibold">{artist}</h2>}
       <input aria-label={`Filter ${headings[view]}`} placeholder="Filter…" value={filter}
         className="ml-auto border-b border-non-text/40 bg-transparent px-2 py-1" onChange={e => {setFilter(e.target.value);clear();}} />
     </header>}
     {view === "home" && <div className="px-6 pb-3">
+      {tracks.length > 0 && <button className="mb-3 py-1 text-sm text-bright-red hover:underline" onClick={() => useAppStore.getState().setView("discover")}>Discover music</button>}
       {list.length > 0 && <h3>{recent.length ? "Recently played" : "Recently added"}</h3>}
       {!folder && <button className={button} onClick={() => void pickFolder()}>Choose music folder</button>}
     </div>}
@@ -56,10 +58,11 @@ export function CollectionView({view}: {view: keyof typeof headings}) {
     </div> : <>
       {ids.length > 0 && <div className="flex flex-wrap items-center gap-1 border-y border-non-text/20 px-4 py-1">
         <span className="text-xs">{ids.length} selected</span>
+        {ids.length === 1 && <button className={button} onClick={() => useAppStore.getState().setView("discover","song:"+ids[0])}>Song radio</button>}
         <button className={button} onClick={() => {void setLiked(ids,!ids.every(id=>liked.has(id)));clear();}}>{ids.every(id=>liked.has(id)) ? "Unlike" : "Like"}</button>
         <button className={button} onClick={() => {enqueue(list.filter(t => selected.has(t.id)));setNotice("Added to queue");clear();}}>Queue</button>
-        {playlists.some(p => !p.system_key) && <button className={button} onClick={() => setPlaylistMenu(!playlistMenu)}>Add to playlist</button>}
-        {playlistMenu && playlists.filter(p=>!p.system_key).map(p => <button key={p.id} className={button} onClick={async () => {
+        {playlists.some(p => !p.system_key && !p.smart_rule) && <button className={button} onClick={() => setPlaylistMenu(!playlistMenu)}>Add to playlist</button>}
+        {playlistMenu && playlists.filter(p=>!p.system_key && !p.smart_rule).map(p => <button key={p.id} className={button} onClick={async () => {
           try { await addToPlaylist(ids,p.id);setNotice(`Added to ${p.name}`);clear(); } catch {setNotice("Could not save playlist");}
         }}>{p.name}</button>)}
         <button className={button} onClick={clear}>Clear selection</button>

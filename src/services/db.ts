@@ -113,10 +113,25 @@ export async function updateAlbumCover(artist: string, album: string, path: stri
 
 export interface PlaylistRow {
   system_key: string | null;
+  smart_rule: string | null;
   id: number;
   name: string;
   created_at: number;
   updated_at: number;
+}
+
+export async function radioNeighbors(seed: number | string): Promise<Map<number, number>> {
+  const db = await getDb();
+  const predicate = typeof seed === "number" ? "t.id = $1" : "t.artist = $1";
+  const rows = await db.select<{track_id:number; lists:number}[]>(
+    `WITH seed_lists AS (
+       SELECT DISTINCT pt.playlist_id FROM playlist_tracks pt
+       JOIN tracks t ON t.id=pt.track_id JOIN playlists p ON p.id=pt.playlist_id
+       WHERE p.system_key IS NULL AND p.smart_rule IS NULL AND ${predicate}
+     )
+     SELECT pt.track_id, COUNT(*) AS lists FROM playlist_tracks pt
+     JOIN seed_lists s ON s.playlist_id=pt.playlist_id GROUP BY pt.track_id`, [seed]);
+  return new Map(rows.map(row => [row.track_id,row.lists]));
 }
 
 export async function getAllPlaylists(): Promise<PlaylistRow[]> {
@@ -126,11 +141,11 @@ export async function getAllPlaylists(): Promise<PlaylistRow[]> {
   );
 }
 
-export async function createPlaylist(name: string): Promise<number> {
+export async function createPlaylist(name: string, rule: string | null = null): Promise<number> {
   const d = await getDb();
   const result = await d.execute(
-    "INSERT INTO playlists (name) VALUES ($1)",
-    [name],
+    "INSERT INTO playlists (name, smart_rule) VALUES ($1, $2)",
+    [name, rule],
   );
   return result.lastInsertId ?? 0;
 }

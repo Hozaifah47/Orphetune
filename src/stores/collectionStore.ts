@@ -1,10 +1,13 @@
 import { create } from "zustand";
-import { getDb } from "@/services/db";
+import { getDb, getSetting, setSetting } from "@/services/db";
 import { useLogStore } from "./logStore";
 
 interface Collections {
   liked: Set<number>;
   recent: number[];
+  historyEnabled: boolean;
+  setHistory: (enabled:boolean) => Promise<void>;
+  clearHistory: () => Promise<void>;
   load: () => Promise<void>;
   setLiked: (ids: number[], liked: boolean) => Promise<void>;
   played: (id: number) => Promise<void>;
@@ -18,12 +21,22 @@ function report(error: unknown) {
 export const useCollections = create<Collections>((set) => ({
   liked: new Set(),
   recent: [],
+  historyEnabled: true,
+  setHistory: async enabled => {
+    await setSetting("listening_history",String(enabled));
+    set({historyEnabled:enabled});
+  },
+  clearHistory: async () => {
+    await (await getDb()).execute("DELETE FROM recent_tracks");
+    set({recent:[]});
+  },
   load: async () => {
     try {
       const db = await getDb();
       const liked = await db.select<{track_id:number}[]>("SELECT track_id FROM liked_tracks");
       const recent = await db.select<{track_id:number}[]>("SELECT track_id FROM recent_tracks ORDER BY sequence DESC");
-      set({liked: new Set(liked.map(r => r.track_id)), recent: recent.map(r => r.track_id)});
+      const historyEnabled = await getSetting("listening_history") !== "false";
+      set({liked: new Set(liked.map(r => r.track_id)), recent: recent.map(r => r.track_id),historyEnabled});
     } catch (error) { report(error); }
   },
   setLiked: async (ids, liked) => {
@@ -42,7 +55,8 @@ export const useCollections = create<Collections>((set) => ({
   played: async id => {
     try {
       const db = await getDb();
-      await db.execute("INSERT OR REPLACE INTO recent_tracks(track_id) VALUES($1)", [id]);
+      const result = await db.execute("INSERT OR REPLACE INTO recent_tracks(track_id) SELECT $1 WHERE COALESCE((SELECT value FROM settings WHERE key='listening_history'),'true') != 'false'", [id]);
+      if (!result.rowsAffected) return;
       set(state => ({recent: [id, ...state.recent.filter(other => other !== id)]}));
     } catch (error) { report(error); }
   },

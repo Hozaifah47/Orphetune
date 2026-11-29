@@ -43,7 +43,8 @@ export function TrackList({
   const isPlaying = usePlayerStore((s) => s.isPlaying);
 
   const enqueue = usePlayerStore(s => s.enqueue);
-  const playlists = usePlaylistStore((s) => s.playlists);
+  const allPlaylists = usePlaylistStore((s) => s.playlists);
+  const playlists = useMemo(() => allPlaylists.filter(p => !p.smart_rule), [allPlaylists]);
   const addTrack = usePlaylistStore((s) => s.addTrack);
 
   const [activeMenuTrackId, setActiveMenuTrackId] = useState<number | null>(null);

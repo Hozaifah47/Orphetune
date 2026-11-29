@@ -78,6 +78,12 @@ fn get_migrations() -> Vec<Migration> {
                   CREATE TABLE recent_tracks(sequence INTEGER PRIMARY KEY AUTOINCREMENT, track_id INTEGER NOT NULL UNIQUE REFERENCES tracks(id) ON DELETE CASCADE);",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "store dynamic playlist conditions",
+            sql: "ALTER TABLE playlists ADD COLUMN smart_rule TEXT;",
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

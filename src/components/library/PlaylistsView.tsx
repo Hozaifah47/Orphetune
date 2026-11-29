@@ -1,6 +1,8 @@
-import { useCallback } from "react";
+import { useCollections } from "@/stores/collectionStore";
+import { readRule, smartTracks } from "@/services/discovery";
+import { useCallback, useMemo } from "react";
 import { ListMusic, ArrowLeft, Play } from "lucide-react";
-import { usePlaylistStore, usePlayerStore } from "@/stores";
+import { useLibraryStore, usePlaylistStore, usePlayerStore } from "@/stores";
 import { TrackList } from "./TrackList";
 
 
@@ -9,12 +11,20 @@ export function PlaylistsView() {
   const {
     playlists,
     selectedPlaylistId,
-    selectedPlaylistTracks,
+    selectedPlaylistTracks: membership,
     selectPlaylist,
     removeTrack,
     reorderTracks,
   } = usePlaylistStore();
 
+  const definition = playlists.find(p=>p.id===selectedPlaylistId)?.smart_rule;
+  const tracks = useLibraryStore(s=>s.tracks);
+  const {liked,recent} = useCollections();
+  const selectedPlaylistTracks = useMemo(() => {
+    if (!definition) return membership;
+    const rule = readRule(definition);
+    return rule ? smartTracks(tracks,rule,liked,recent) : [];
+  },[definition,membership,tracks,liked,recent]);
   const handleRemoveTrack = useCallback(
     async (trackId: number) => {
       if (selectedPlaylistId !== null) {
@@ -39,7 +49,7 @@ export function PlaylistsView() {
               <ArrowLeft size={18} />
             </button>
             <span className="font-mono text-xs text-muted">
-              {String(selectedPlaylistTracks.length)} tracks
+              {String(selectedPlaylistTracks.length)} tracks{definition ? " · Smart playlist" : ""}
             </span>
           </div>
 
@@ -58,8 +68,8 @@ export function PlaylistsView() {
         </div>
         <TrackList
           tracks={selectedPlaylistTracks}
-          showRemove
-          onMove={(index, offset) => {
+          showRemove={!definition}
+          onMove={definition ? undefined : (index, offset) => {
             const ids = selectedPlaylistTracks.map(track => track.id);
             const id = ids[index];
             if (id === undefined) return;

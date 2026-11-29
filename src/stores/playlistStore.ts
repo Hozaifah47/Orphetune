@@ -60,6 +60,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       return;
     }
     set({ selectedPlaylistId: id, selectedPlaylistTracks: [] });
+    if (get().playlists.some(p => p.id === id && p.smart_rule)) return;
     const tracks = await getPlaylistTracks(id);
     if (get().selectedPlaylistId === id) set({ selectedPlaylistTracks: tracks });
   },

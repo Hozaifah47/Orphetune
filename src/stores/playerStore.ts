@@ -26,7 +26,7 @@ interface PlayerState {
   initialized: boolean;
 
   initSettings: () => Promise<void>;
-  playTrack: (track: TrackRow, newQueue?: TrackRow[]) => Promise<void>;
+  playTrack: (track: TrackRow, newQueue?: TrackRow[], ordered?: boolean) => Promise<void>;
   enqueue: (track: TrackRow) => void;
   enqueueMany: (tracks: TrackRow[]) => void;
   removeQueued: (track: TrackRow) => void;
@@ -226,7 +226,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
   },
 
-  playTrack: async (track: TrackRow, newQueue?: TrackRow[]) => {
+  playTrack: async (track: TrackRow, newQueue?: TrackRow[], ordered = false) => {
     const request = ++playbackRequest;
     loadedTrack = null;
     audioEngine.pause();
@@ -238,7 +238,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       originalQueue = newQueue.map(item => ({ ...item }));
       track = originalQueue[index] ?? { ...track };
       if (index < 0) originalQueue = [track, ...originalQueue];
-      queue = get().shuffle ? [track, ...fisherYatesShuffle(originalQueue.filter(item => item !== track))] : [...originalQueue];
+      queue = get().shuffle && !ordered ? [track, ...fisherYatesShuffle(originalQueue.filter(item => item !== track))] : [...originalQueue];
     } else if (!queue.includes(track)) {
       track = queue.find(item => item.id === track.id) ?? { ...track };
       if (!queue.includes(track)) {
