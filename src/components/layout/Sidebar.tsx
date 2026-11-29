@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { History, House, ListEnd, Mic2, Plus } from "lucide-react";
+import { History, House, ListEnd, Mic2, Plus, Settings } from "lucide-react";
 import { useAppStore, usePlaylistStore } from "@/stores";
 import type { PlaylistRow } from "@/services/db";
 
@@ -81,7 +81,11 @@ export function Sidebar() {
         })}
       </div>
     </section>
-    <small className="px-5 pt-4 text-xs text-muted">v0.1.0</small>
+    <div className="flex items-center justify-between px-5 pt-4">
+      <small className="text-xs text-muted">v0.1.0</small>
+      <button aria-label="Settings" title="Settings" aria-current={currentView === "settings" ? "page" : undefined}
+        onClick={() => setView("settings")} className={currentView === "settings" ? "p-1 text-bright-red" : "p-1 text-muted hover:text-white"}><Settings size={17}/></button>
+    </div>
     {edit && <PlaylistDialog edit={edit} close={() => setEdit(null)}/>}
   </aside>;
 }

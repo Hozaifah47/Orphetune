@@ -14,8 +14,8 @@
 | 9 | Advanced audio controls | Ubuntu EQ, normalization, headroom and transition measurements in AUDIO_ENGINE.md |
 | 10 | Local discovery and personalization | Ubuntu offline mixes, radio and smart-playlist checkpoint. Detailed listening signals follow in phase 11 |
 | 11 | Statistics and listening insights | Requires persisted history |
-| 12 | Customization and portability | Requires stable settings and schema |
-| 13 | Optional connected experience | Experimental, subject to approval |
+| 12 | Customization and portability | In progress. Settings and lyrics cache controls first |
+| 13 | Optional connected experience | Requested after phase 12. Integration and synchronization design pending |
 | 14 | Production hardening and cross-platform packaging | Stable-release gate |
 
 Baseline phases 0–5 precede expansion. Clean installations, migration safety, dependency checks and accessibility are release requirements. Synchronization and experimental audio processing require separate decisions.

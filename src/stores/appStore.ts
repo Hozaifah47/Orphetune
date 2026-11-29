@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type View = "discover" | "downloads" | "home" | "artists" | "liked" | "recent" | "songs" | "library" | "search" | "playlists" | "lyrics" | "queue";
+export type View = "settings" | "discover" | "downloads" | "home" | "artists" | "liked" | "recent" | "songs" | "library" | "search" | "playlists" | "lyrics" | "queue";
 
 interface AppState {
   currentView: View;
