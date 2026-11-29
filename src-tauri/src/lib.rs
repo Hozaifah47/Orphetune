@@ -1,3 +1,4 @@
+mod backup;
 pub mod commands;
 mod library_access;
 #[cfg(target_os = "linux")]
@@ -9,6 +10,17 @@ pub mod scanner;
 pub mod sidecar;
 
 use tauri_plugin_sql::{Migration, MigrationKind};
+
+async fn catalog_pool(app: &tauri::AppHandle) -> Result<sqlx::SqlitePool, String> {
+    use tauri::Manager;
+    use tauri_plugin_sql::{DbInstances, DbPool};
+    let databases = app.state::<DbInstances>();
+    let pools = databases.0.read().await;
+    let Some(DbPool::Sqlite(pool)) = pools.get("sqlite:orphetune.db") else {
+        return Err("Library database unavailable.".into());
+    };
+    Ok(pool.clone())
+}
 
 fn get_migrations() -> Vec<Migration> {
     vec![
@@ -123,6 +135,8 @@ pub fn run() {
             commands::fetch_lyrics,
             metadata::replay_gain,
             commands::export_eq_preset,
+            backup::export_backup,
+            backup::restore_backup,
             playlist_files::import_playlist,
             playlist_files::export_playlist,
             lyrics::export_lyrics,

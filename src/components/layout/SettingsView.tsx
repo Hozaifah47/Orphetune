@@ -1,3 +1,4 @@
+import { BackupSettings } from "./BackupSettings";
 import { useEffect, useState } from "react";
 import { useLibraryStore } from "@/stores";
 import { useCollections } from "@/stores/collectionStore";
@@ -72,6 +73,7 @@ export function SettingsView() {
           <button className="mr-4 text-bright-red" onClick={() => void apply(clearCache)}>Confirm clear</button><button onClick={() => setConfirm(false)}>Cancel</button>
         </div> : <button className="mt-1 text-bright-red" disabled={!cached} onClick={() => setConfirm(true)}>Clear cached lyrics</button>}
       </section>
+      <BackupSettings />
       {error && <p role="alert" className="text-bright-red">{error}</p>}
     </fieldset>
   </div>;

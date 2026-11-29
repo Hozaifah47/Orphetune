@@ -6,9 +6,8 @@ use std::{
     io::{Read, Write},
     path::{Component, Path, PathBuf},
 };
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_sql::{DbInstances, DbPool};
 
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 
@@ -155,14 +154,7 @@ pub async fn import_playlist(app: AppHandle) -> Result<Option<ImportResult>, Str
     }
     let text =
         std::str::from_utf8(&bytes).map_err(|_| "Save the playlist as UTF-8 and try again.")?;
-    let databases = app.state::<DbInstances>();
-    let pool = {
-        let pools = databases.0.read().await;
-        let Some(DbPool::Sqlite(pool)) = pools.get("sqlite:orphetune.db") else {
-            return Err("Library database unavailable.".into());
-        };
-        pool.clone()
-    };
+    let pool = crate::catalog_pool(&app).await?;
     import_text(&pool, &path, text)
         .await
         .map(Some)
