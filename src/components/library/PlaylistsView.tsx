@@ -1,8 +1,10 @@
 import { useCollections } from "@/stores/collectionStore";
 import { readRule, smartTracks } from "@/services/discovery";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ListMusic, ArrowLeft, Play } from "lucide-react";
 import { useLibraryStore, usePlaylistStore, usePlayerStore } from "@/stores";
+import { invoke } from "@tauri-apps/api/core";
+import { getPlaylistTracks } from "@/services/db";
 import { TrackList } from "./TrackList";
 
 
@@ -25,6 +27,44 @@ export function PlaylistsView() {
     const rule = readRule(definition);
     return rule ? smartTracks(tracks,rule,liked,recent) : [];
   },[definition,membership,tracks,liked,recent]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [missing, setMissing] = useState<string[]>([]);
+
+  async function transfer(action: "import" | "export") {
+    setBusy(true);
+    setNotice("");
+    setMissing([]);
+    try {
+      if (action === "import") {
+        const result = await invoke<{id: number | null; imported: number; missing: string[]} | null>("import_playlist");
+        if (!result) return;
+        if (result.id !== null) {
+          await usePlaylistStore.getState().loadPlaylists();
+          await selectPlaylist(result.id);
+        }
+        setNotice(`Imported ${result.imported} tracks.`);
+        setMissing(result.missing);
+      } else if (selectedPlaylistId !== null) {
+        const list = definition ? selectedPlaylistTracks : await getPlaylistTracks(selectedPlaylistId);
+        const saved = await invoke<boolean>("export_playlist", { paths: list.map(track => track.path) });
+        if (saved) setNotice("Playlist exported.");
+      }
+    } catch (error) {
+      setNotice(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const feedback = <div className="text-sm text-muted">
+    <p role="status">{notice}</p>
+    {missing.length > 0 && <details className="max-h-32 overflow-auto">
+      <summary>{missing.length} unmatched entries</summary>
+      <ul className="break-all font-mono text-xs">{missing.slice(0, 100).map((entry, i) => <li key={i}>{entry}</li>)}</ul>
+      {missing.length > 100 && <p>Showing the first 100 entries.</p>}
+    </details>}
+  </div>;
   const handleRemoveTrack = useCallback(
     async (trackId: number) => {
       if (selectedPlaylistId !== null) {
@@ -53,6 +93,7 @@ export function PlaylistsView() {
             </span>
           </div>
 
+          <button disabled={busy} className="text-sm text-muted hover:text-bright-red" onClick={() => void transfer("export")}>Export M3U8</button>
           {selectedPlaylistTracks.length > 0 && (
             <button
               onClick={() => {
@@ -66,6 +107,7 @@ export function PlaylistsView() {
             </button>
           )}
         </div>
+        <div className="px-6">{feedback}</div>
         <TrackList
           tracks={selectedPlaylistTracks}
           showRemove={!definition}
@@ -89,6 +131,8 @@ export function PlaylistsView() {
   // Playlists list.
   return (
     <div className="flex flex-1 flex-col overflow-hidden p-6">
+      <button disabled={busy} onClick={() => void transfer("import")} className="mb-2 self-start py-1 text-sm text-bright-red">Import M3U playlist</button>
+      {feedback}
       {playlists.length === 0 ? (
         <div className="flex flex-1 items-center justify-center">
           <div className="flex flex-col items-center gap-2">

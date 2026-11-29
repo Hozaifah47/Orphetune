@@ -94,3 +94,7 @@ The Ubuntu desktop build passed 34 frontend tests, five Rust tests, strict Clipp
 Phase 12 — Settings and lyrics cache
 The sidebar settings gear opens library folder and rescan controls, online artwork lookup, listening history, simultaneous downloads and the lyrics cache. Cache clearing requires confirmation and targets downloaded lyric entries only. The packaged Ubuntu app passed an isolated test of cancellation, clearing, retaining the catalog and restoring download and history settings after restart. All 34 frontend tests, TypeScript and Debian packaging passed. Updated the desktop shortcut executable.
 Next Phase 12 work includes backup and restore, playlist import/export, multiple library folders, metadata editing and broader cache management. Phase 13 is requested after Phase 12.
+
+Phase 12 — Playlist portability
+Home > Playlists imports UTF-8 M3U and M3U8 files. Open a playlist to export its current tracks as M3U8. Relative paths resolve from the playlist file, import matches paths against the indexed catalog, duplicates are skipped and unmatched entries are reported. A smart playlist exports its current membership as a static list. Exports contain local absolute paths and do not copy music.
+Verified a three-track round trip through the packaged Ubuntu app’s native save and open dialogs, including SQLite membership order. All 34 frontend and six Rust tests, strict Clippy, TypeScript and Debian packaging passed. Updated the desktop shortcut. Backup and restore, multiple libraries, metadata editing and broader cache controls remain in Phase 12.

@@ -4,6 +4,7 @@ mod library_access;
 mod linux_audio;
 pub mod lyrics;
 pub mod metadata;
+mod playlist_files;
 pub mod scanner;
 pub mod sidecar;
 
@@ -122,6 +123,8 @@ pub fn run() {
             commands::fetch_lyrics,
             metadata::replay_gain,
             commands::export_eq_preset,
+            playlist_files::import_playlist,
+            playlist_files::export_playlist,
             lyrics::export_lyrics,
             lyrics::local_lyrics,
             commands::lookup_intro,
