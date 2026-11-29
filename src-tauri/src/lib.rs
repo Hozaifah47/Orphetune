@@ -122,7 +122,8 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             library_access::choose_library,
-            library_access::current_library,
+            library_access::library_folders,
+            library_access::change_library_folder,
             commands::playback_url,
             commands::scan_library,
             commands::scan_file,

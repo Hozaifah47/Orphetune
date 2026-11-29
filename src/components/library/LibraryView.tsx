@@ -137,7 +137,7 @@ export function LibraryView() {
             onClick={() => void pickFolder()}
             className="font-sans text-xs text-muted transition-fast hover:text-white"
           >
-            Change folder
+            Add folder
           </button>
           <button
             onClick={() => void rescan()}

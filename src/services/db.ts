@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import Database from "@tauri-apps/plugin-sql";
 
 import type { ScannedTrack } from "./tauriCommands";
@@ -75,10 +76,17 @@ export async function saveDownload(track: ScannedTrack): Promise<void> {
   );
 }
 
+async function folderPrefixes(): Promise<string> {
+  const folders = await invoke<string[]>("library_folders");
+  return JSON.stringify(folders.map(path => path + (path.startsWith("/") ? "/" : "\\")));
+}
+
+const inLibrary = "EXISTS (SELECT 1 FROM json_each(?) AS folder WHERE instr(tracks.path, folder.value) = 1)";
+
 export async function getAllTracks(): Promise<TrackRow[]> {
   const d = await getDb();
   return d.select<TrackRow[]>(
-    "SELECT * FROM tracks ORDER BY artist, album, track_no, title",
+    `SELECT * FROM tracks WHERE ${inLibrary} ORDER BY artist, album, track_no, title`, [await folderPrefixes()],
   );
 }
 
@@ -95,9 +103,9 @@ export async function searchTracks(query: string): Promise<TrackRow[]> {
   if (!words.length) return [];
   const conditions = words.map(() => "instr(lower(title || ' ' || artist || ' ' || album), lower(?)) > 0");
   return d.select<TrackRow[]>(
-    `SELECT * FROM tracks WHERE ${conditions.join(" AND ")}
+    `SELECT * FROM tracks WHERE ${inLibrary} AND ${conditions.join(" AND ")}
      ORDER BY title = ? COLLATE NOCASE DESC, artist, album, track_no, title LIMIT 100`,
-    [...words, query.trim()],
+    [await folderPrefixes(), ...words, query.trim()],
   );
 }
 

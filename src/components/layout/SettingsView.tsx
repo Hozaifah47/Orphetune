@@ -12,7 +12,7 @@ async function cachedTrackCount() {
 }
 
 export function SettingsView() {
-  const { libraryPath, pickFolder, rescan, isScanning, onlineArt, setOnlineArt } = useLibraryStore();
+  const { libraryPath, folders, changeFolder, pickFolder, rescan, isScanning, onlineArt, setOnlineArt } = useLibraryStore();
   const { historyEnabled, setHistory } = useCollections();
   const { concurrency, setConcurrency } = useTransfers();
   const [cached, setCached] = useState<number | null>(null);
@@ -45,9 +45,15 @@ export function SettingsView() {
     <fieldset disabled={busy} className="max-w-2xl space-y-5 text-sm [color-scheme:dark] [&_button:disabled]:text-muted">
       <section>
         <h2 className="mb-2 font-semibold">Music library</h2>
-        <p className="break-all font-mono text-xs text-muted">{libraryPath ?? "No folder selected"}</p>
+        {folders.length ? <ul className="space-y-2">{folders.map(path =>
+          <li key={path} className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="break-all font-mono text-xs">{path}</span>
+            {path === libraryPath ? <span className="text-xs text-muted">Download folder</span> :
+              <button disabled={isScanning} className="text-xs text-bright-red" onClick={() => void apply(() => changeFolder(path, false))}>Use for downloads</button>}
+            <button disabled={isScanning} aria-label={`Remove ${path}`} className="text-xs text-muted" onClick={() => void apply(() => changeFolder(path, true))}>Remove</button>
+          </li>)}</ul> : <p className="text-muted">No folder selected</p>}
         <div className="my-2 flex gap-4 text-bright-red">
-          <button disabled={isScanning} onClick={() => void apply(pickFolder)}>{libraryPath ? "Change folder" : "Choose folder"}</button>
+          <button disabled={isScanning} onClick={() => void apply(() => pickFolder(true))}>{libraryPath ? "Add folder" : "Choose folder"}</button>
           <button disabled={!libraryPath || isScanning} onClick={() => void apply(rescan)}>{isScanning ? "Scanning…" : "Rescan library"}</button>
         </div>
         <label className="flex items-center gap-2"><input type="checkbox" checked={onlineArt} onChange={e => void apply(() => setOnlineArt(e.target.checked))} />Look up missing artwork online</label>

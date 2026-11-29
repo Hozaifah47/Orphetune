@@ -29,13 +29,15 @@ interface LibraryState {
   isScanning: boolean;
   scanProgress: { scanned: number; total: number } | null;
   libraryPath: string | null;
+  folders: string[];
+  changeFolder: (path: string, remove: boolean) => Promise<void>;
   initialized: boolean;
   onlineArt: boolean;
   setOnlineArt: (enabled: boolean) => Promise<void>;
 
   init: () => Promise<void>;
-  pickFolder: () => Promise<void>;
-  startScan: (dir: string) => Promise<void>;
+  pickFolder: (reportError?: boolean) => Promise<void>;
+  startScan: (dirs: string[]) => Promise<void>;
   rescan: () => Promise<void>;
   loadTracks: () => Promise<void>;
   localSearch: (query: string) => Promise<TrackRow[]>;
@@ -66,12 +68,15 @@ function groupAlbums(tracks: TrackRow[]): Album[] {
   return Array.from(map.values());
 }
 
+const pendingScans = new Set<string>();
+
 export const useLibraryStore = create<LibraryState>((set, get) => ({
   tracks: [],
   albums: [],
   isScanning: false,
   scanProgress: null,
   libraryPath: null,
+  folders: [],
   initialized: false,
   onlineArt: false,
   setOnlineArt: async (enabled) => {
@@ -82,31 +87,43 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
   init: async () => {
     if (get().initialized) return;
-    const path = await invoke<string | null>("current_library");
+    const folders = await invoke<string[]>("library_folders");
+    const path = folders[0] ?? null;
     const tracks = await getAllTracks();
     set({
-      libraryPath: path,
+      libraryPath: path, folders,
       tracks,
       albums: groupAlbums(tracks),
       onlineArt: await getSetting("online_art") === "true",
       initialized: true,
     });
-    if (path && path !== await getSetting("library_path")) await get().startScan(path);
+    const prior = await getSetting("scanned_folders");
+    const scanned = new Set<string | null>(prior ? JSON.parse(prior) : [await getSetting("library_path")]);
+    const pending = folders.filter(dir => !scanned.has(dir));
+    if (pending.length) await get().startScan(pending);
     else if (path && get().onlineArt) void fillMissingCovers();
   },
 
-  pickFolder: async () => {
+  pickFolder: async (reportError = false) => {
     try {
       const dir = await invoke<string | null>("choose_library");
       if (!dir) return;
-      set({ libraryPath: dir });
-      await get().startScan(dir);
+      const folders = await invoke<string[]>("library_folders");
+      set({ libraryPath: folders[0] ?? null, folders });
+      await get().startScan([dir]);
     } catch (error) {
       useLogStore.getState().addEntry("ERR", String(error));
+      if (reportError) throw error;
     }
   },
 
-  startScan: async (dir: string) => {
+  changeFolder: async (path, remove) => {
+    const folders = await invoke<string[]>("change_library_folder", {path, remove});
+    set({folders, libraryPath: folders[0] ?? null});
+  },
+
+  startScan: async (dirs) => {
+    for (const dir of dirs) pendingScans.add(dir);
     if (get().isScanning) return;
     const addLog = useLogStore.getState().addEntry;
     set({ isScanning: true, scanProgress: null });
@@ -137,9 +154,20 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         }
       };
 
-      await scanLibrary(dir, knownFiles, handleEvent);
-      await setSetting("library_path", dir);
+      const saved = await getSetting("scanned_folders");
+      const completed = new Set<string>(saved ? JSON.parse(saved) : []);
+      for (const dir of pendingScans) {
+        pendingScans.delete(dir);
+        try {
+          await scanLibrary(dir, knownFiles, handleEvent);
+          completed.add(dir);
+          await setSetting("scanned_folders", JSON.stringify([...completed]));
+        } catch (error) {
+          addLog("ERR", `Scan failed for ${dir}: ${String(error)}`);
+        }
+      }
     } catch (e) {
+      pendingScans.clear();
       addLog("ERR", `Scan failed: ${String(e)}`);
     } finally {
       try {
@@ -149,15 +177,13 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         addLog("ERR", `Library refresh failed: ${String(error)}`);
       } finally {
         set({ isScanning: false, scanProgress: null });
+        if (pendingScans.size) void get().startScan([]);
       }
     }
   },
 
   rescan: async () => {
-    const path = get().libraryPath;
-    if (path) {
-      await get().startScan(path);
-    }
+    await get().startScan(get().folders);
   },
 
   loadTracks: async () => {

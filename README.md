@@ -52,4 +52,6 @@ cd src-tauri && cargo check
 
 ## Downloading music
 
+Open **Settings → Music library → Add folder** to include another music folder. **Rescan library** checks every selected folder. The first folder is the download destination until you choose **Use for downloads** beside another folder. Removing a folder asks for confirmation and restarts the player. Its files and saved playlist entries are kept.
+
 In Search, enter a title, choose Search Web, and select Download on a result you have permission to save. Choose a music library folder when prompted. The row reports transfer progress and MP3 processing, then shows the file path and an Open Downloads button. The Downloads playlist is also available from Playlists after restarting. A failed transfer shows its error on the result and can be retried.
