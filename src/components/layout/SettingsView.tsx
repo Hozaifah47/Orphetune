@@ -1,3 +1,4 @@
+import { AppearanceSettings } from "./AppearanceSettings";
 import { BackupSettings } from "./BackupSettings";
 import { useState } from "react";
 import { useLibraryStore } from "@/stores";
@@ -21,6 +22,7 @@ export function SettingsView() {
 
   return <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
     <fieldset disabled={busy} className="max-w-2xl space-y-5 text-sm [color-scheme:dark] [&_button:disabled]:text-muted">
+      <AppearanceSettings />
       <section>
         <h2 className="mb-2 font-semibold">Music library</h2>
         {folders.length ? <ul className="space-y-2">{folders.map(path =>

@@ -1,4 +1,5 @@
-import { useRef, useMemo, useState } from "react";
+import { useAppearance } from "@/stores/appearanceStore";
+import { useLayoutEffect, useRef, useMemo, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Plus, Check, ChevronUp, ChevronDown, ListEnd } from "lucide-react";
 import { usePlayerStore, usePlaylistStore, useLogStore } from "@/stores";
@@ -52,13 +53,15 @@ export function TrackList({
 
   const parentRef = useRef<HTMLDivElement>(null);
 
+  const compact = useAppearance(s => s.preferences.compact);
   const rowVirtualizer = useVirtualizer({
     count: tracks.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 48,
+    estimateSize: () => compact ? 40 : 48,
     overscan: 10,
   });
 
+  useLayoutEffect(() => { rowVirtualizer.measure(); }, [compact, rowVirtualizer]);
   const virtualItems = rowVirtualizer.getVirtualItems();
 
   const handleAddToPlaylist = async (playlistId: number, playlistName: string, track: TrackRow) => {

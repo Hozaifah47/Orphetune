@@ -1,3 +1,5 @@
+import { useAppearance } from "@/stores/appearanceStore";
+import { useAppStore } from "@/stores/appStore";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
@@ -6,8 +8,11 @@ import "./index.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");
 
-ReactDOM.createRoot(root).render(
+const appRoot = ReactDOM.createRoot(root);
+void useAppearance.getState().load().then(() => {
+  useAppStore.getState().setView(useAppearance.getState().preferences.startup);
+  appRoot.render(
   <React.StrictMode>
     <App />
-  </React.StrictMode>,
-);
+  </React.StrictMode>);
+});

@@ -1,3 +1,4 @@
+import { useAppearance } from "@/stores/appearanceStore";
 import { useEffect, useRef, useState } from "react";
 import { History, House, ListEnd, Mic2, Plus, Settings } from "lucide-react";
 import { useAppStore, usePlaylistStore } from "@/stores";
@@ -52,11 +53,12 @@ function PlaylistDialog({ edit, close }: { edit: Edit; close: () => void }) {
 }
 
 export function Sidebar() {
+  const narrow = useAppearance(s => s.preferences.narrowSidebar);
   const { currentView, setView } = useAppStore();
   const { playlists, selectPlaylist, selectedPlaylistId, loadPlaylists } = usePlaylistStore();
   const [edit, setEdit] = useState<Edit | null>(null);
   useEffect(() => { void loadPlaylists(); }, [loadPlaylists]);
-  return <aside className="flex min-h-0 w-40 shrink-0 flex-col border-r border-non-text/20 py-5 lg:w-48">
+  return <aside className={`flex min-h-0 shrink-0 flex-col border-r border-non-text/20 py-5 ${narrow ? "w-36" : "w-40 lg:w-48"}`}>
     <div className="mb-7 px-5 text-lg font-semibold tracking-wide">Orphetune</div>
     <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
       {primary.map(([route,label,Icon]) => {

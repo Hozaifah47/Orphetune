@@ -1,3 +1,4 @@
+import { useAppearance } from "@/stores/appearanceStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LyricsEditor, type LocalLyrics } from "./LyricsEditor";
 import { parseLrc, serializeLrc } from "@/services/lrcParser";
@@ -29,8 +30,8 @@ function TrackLyrics({mode}: {mode:Mode}) {
   const [editing, setEditing] = useState(false);
   const [following, setFollowing] = useState(true);
   const [filter,setFilter] = useState("");
-  const [large,setLarge] = useState(false);
-  const [spacious,setSpacious] = useState(false);
+  const { largeLyrics: large, spaciousLyrics: spacious, reduceMotion } = useAppearance(s => s.preferences);
+  const change = useAppearance(s => s.change);
   const [options,setOptions] = useState(false);
   const [fullscreen,setFullscreen] = useState(false);
   const [notice,setNotice] = useState("");
@@ -149,11 +150,11 @@ function TrackLyrics({mode}: {mode:Mode}) {
   useEffect(() => {
     if (following && !filter && !editing && activeIndex >= 0 && lineRefs.current[activeIndex]) {
       lineRefs.current[activeIndex]?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        behavior: reduceMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
         block: "center",
       });
     }
-  }, [activeIndex, following, filter, editing]);
+  }, [activeIndex, following, filter, editing, reduceMotion]);
 
   const handleLineClick = (line: LrcLine) => {
     seek(line.time + (local?.offset ?? 0)/1000);
@@ -184,8 +185,8 @@ function TrackLyrics({mode}: {mode:Mode}) {
         {(["side","compact"] as const).filter(v => v !== mode).map(v => <button key={v} onClick={() => {setLyricsPanel(v); if(mode === "page") setView("home");}}>
           {v === "side" ? "Open side panel" : "Show compact lyrics"}</button>)}
         <input aria-label="Find lyric lines" placeholder="Find lyric lines…" className="border-b border-non-text/40 bg-transparent py-1 text-white" value={filter} onChange={e=>setFilter(e.target.value)}/>
-        <label><input type="checkbox" checked={large} onChange={e=>setLarge(e.target.checked)}/> Large text</label>
-        <label><input type="checkbox" checked={spacious} onChange={e=>setSpacious(e.target.checked)}/> Wider spacing</label>
+        <label><input type="checkbox" checked={large} onChange={e=>void change({largeLyrics:e.target.checked})}/> Large text</label>
+        <label><input type="checkbox" checked={spacious} onChange={e=>void change({spaciousLyrics:e.target.checked})}/> Wider spacing</label>
       </div>}
       {notice && <p role="status" className="text-sm text-muted">{notice}</p>}
       {editing ? <LyricsEditor initial={local ?? {text:providerLyrics ? serializeLrc(providerLyrics.lines) : plainLyrics ?? "",translation:"",offset:0}}
@@ -285,7 +286,7 @@ function TrackLyrics({mode}: {mode:Mode}) {
           /* Plain Unsynced Lyrics */
           <div className="max-w-2xl mx-auto w-full py-4">
             <p className="mb-4 text-xs text-muted">Lyrics without timestamps</p>
-            <p className="font-sans text-sm text-white/90 leading-relaxed whitespace-pre-wrap">
+            <p className={`font-sans text-white/90 whitespace-pre-wrap ${large ? "text-xl" : "text-sm"} ${spacious ? "leading-loose" : "leading-relaxed"}`}>
               {displayLines.join("\n")}
             </p>
           </div>

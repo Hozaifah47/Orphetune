@@ -17,6 +17,7 @@ const SETTINGS: &[&str] = &[
     "eq_presets",
     "listening_history",
     "online_art",
+    "appearance",
 ];
 
 #[derive(Serialize, Deserialize)]

@@ -1,3 +1,4 @@
+import { useAppearance } from "@/stores/appearanceStore";
 import { useEffect } from "react";
 import { Sidebar } from "./components/layout/Sidebar";
 import { LyricsView } from "./components/lyrics/LyricsView";
@@ -11,6 +12,7 @@ import { useAppStore, useLibraryStore, useLogStore } from "./stores";
 
 export default function App() {
   useAudioEngine();
+  const { compact, smallAlbums, reduceMotion } = useAppearance(s => s.preferences);
   const panel = useAppStore(s => s.currentView === "lyrics" ? "closed" : s.lyricsPanel);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" data-compact={compact} data-small-albums={smallAlbums} data-reduce-motion={reduceMotion}>
       <div className="relative flex flex-1 overflow-hidden">
         <Sidebar />
         <MainView />

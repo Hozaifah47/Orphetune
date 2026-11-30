@@ -115,3 +115,7 @@ On Ubuntu the packaged editor saved a title, applied an artist to two tracks, fo
 Phase 12 — Cache storage
 Settings reports the count and size of generated artwork files and stored lyrics text. Each cache has independent confirmation and cleanup. A rescan can rebuild local cover copies from embedded or folder artwork. Edited artwork, lyrics edits, playlists and the original audio remain in place.
 A disposable Ubuntu desktop test exercised cancellation, selective clearing and artwork recovery. Nine Rust tests, 34 frontend tests, TypeScript, strict Clippy and Debian packaging passed. Updated the desktop shortcut. Phase 12 still has appearance and startup preferences in the specification; Phase 13 remains planned.
+
+Phase 12 — Appearance and startup
+Settings now saves song row density, sidebar width, album cover size, lyric font size and spacing, reduced motion and the startup page. Appearance preferences are included when backing up settings. Existing installations default to Home and the original layout. The Lyrics options use the same saved text and spacing preferences as Settings.
+A disposable Ubuntu profile verified all six appearance switches, a measured sidebar width change, and opening directly on Songs after restart. Thirty-six frontend tests, nine Rust tests, strict Clippy, TypeScript and Debian packaging passed. Updated the desktop shortcut. Windows and macOS runtime verification remains open.

@@ -1,3 +1,4 @@
+import { useAppearance } from "@/stores/appearanceStore";
 import { useRef, useCallback, useMemo, useState, useLayoutEffect } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CoverArt } from "./CoverArt";
@@ -9,29 +10,33 @@ interface AlbumGridProps {
 }
 
 
-const ITEM_HEIGHT = 220;
+
 const GAP = 16;
 
 export function AlbumGrid({ albums, onAlbumClick }: AlbumGridProps) {
+  const small = useAppearance(s => s.preferences.smallAlbums);
+  const itemHeight = small ? 180 : 220;
   const parentRef = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(1);
   useLayoutEffect(() => {
     const container = parentRef.current;
     if (!container) return;
-    const measure = () => setColumns(Math.max(1, Math.floor(container.clientWidth / 184)));
+    const measure = () => setColumns(Math.max(1, Math.floor(container.clientWidth / (small ? 148 : 184))));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(container);
     return () => observer.disconnect();
-  }, []);
+  }, [small]);
   const rowCount = Math.ceil(albums.length / columns);
 
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => ITEM_HEIGHT + GAP,
+    estimateSize: () => itemHeight + GAP,
     overscan: 3,
   });
+
+  useLayoutEffect(() => { rowVirtualizer.measure(); }, [small, rowVirtualizer]);
 
   const formatDuration = useCallback((ms: number) => {
     const totalSeconds = Math.floor(ms / 1000);
@@ -55,7 +60,7 @@ export function AlbumGrid({ albums, onAlbumClick }: AlbumGridProps) {
             style={{
               gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
               top: `${String(virtualRow.start)}px`,
-              height: `${String(ITEM_HEIGHT)}px`,
+              height: `${String(itemHeight)}px`,
             }}
           >
             {rowAlbums.map((album) => (
@@ -82,7 +87,7 @@ export function AlbumGrid({ albums, onAlbumClick }: AlbumGridProps) {
           </div>
         );
       }),
-    [virtualItems, columns, albums, onAlbumClick, formatDuration],
+    [virtualItems, itemHeight, columns, albums, onAlbumClick, formatDuration],
   );
 
   return (

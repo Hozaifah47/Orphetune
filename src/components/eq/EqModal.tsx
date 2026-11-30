@@ -1,3 +1,4 @@
+import { useAppearance } from "@/stores/appearanceStore";
 import { useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { EqPresets } from "./EqPresets";
@@ -67,7 +68,9 @@ function EqBand({ label, frequency, value, onChange }: EqBandProps) {
 }
 
 export function EqModal() {
-  const reduceMotion = useReducedMotion();
+  const systemMotion = useReducedMotion();
+  const reduced = useAppearance(s => s.preferences.reduceMotion);
+  const reduceMotion = systemMotion || reduced;
   const isEqOpen = usePlayerStore((s) => s.isEqOpen);
   const setIsEqOpen = usePlayerStore((s) => s.setIsEqOpen);
   const eq = usePlayerStore((s) => s.eq);

@@ -8,9 +8,9 @@ interface CoverArtProps {
 }
 
 const SIZES = {
-  sm: "h-10 w-10",
+  sm: "track-cover h-10 w-10",
   md: "h-14 w-14",
-  lg: "aspect-square w-full max-w-40",
+  lg: "album-cover aspect-square w-full max-w-40",
 } as const;
 
 const ICON_SIZES = {

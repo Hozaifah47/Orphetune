@@ -1,3 +1,4 @@
+import { useAppearance } from "@/stores/appearanceStore";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getSetting } from "@/services/db";
@@ -30,6 +31,7 @@ export function BackupSettings() {
         const result = await invoke<{missing: number; preferences: Preferences | null} | null>("restore_backup", {selection});
         if (!result) return;
         if (result.preferences) {
+          await useAppearance.getState().load();
           useTransfers.getState().setConcurrency(result.preferences.concurrency);
           localStorage.setItem("lyrics-script", result.preferences.latin ? "latin" : "original");
           usePlayerStore.setState({ initialized: false });
