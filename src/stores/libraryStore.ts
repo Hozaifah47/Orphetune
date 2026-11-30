@@ -28,6 +28,7 @@ interface LibraryState {
   tracks: TrackRow[];
   albums: Album[];
   isScanning: boolean;
+  loadingCovers: boolean;
   scanProgress: { scanned: number; total: number } | null;
   libraryPath: string | null;
   folders: string[];
@@ -75,6 +76,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   tracks: [],
   albums: [],
   isScanning: false,
+  loadingCovers: false,
   scanProgress: null,
   libraryPath: null,
   folders: [],
@@ -199,12 +201,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 }));
 
-let loadingCovers = false;
-
 async function fillMissingCovers(): Promise<void> {
-  if (loadingCovers) return;
-  loadingCovers = true;
   const store = useLibraryStore;
+  if (store.getState().loadingCovers) return;
+  store.setState({ loadingCovers: true });
   try {
     const albums = store.getState().albums.filter(album => !album.coverPath && album.name !== "Unknown Album");
     for (const {artist, name} of albums) {
@@ -225,6 +225,6 @@ async function fillMissingCovers(): Promise<void> {
   } catch (error) {
     useLogStore.getState().addEntry("WARN", `Artwork lookup failed: ${String(error)}`);
   } finally {
-    loadingCovers = false;
+    store.setState({ loadingCovers: false });
   }
 }

@@ -1,3 +1,4 @@
+mod artwork_cache;
 mod backup;
 pub mod commands;
 mod library_access;
@@ -154,6 +155,8 @@ pub fn run() {
             commands::fetch_lyrics,
             metadata::replay_gain,
             commands::export_eq_preset,
+            artwork_cache::artwork_cache_usage,
+            artwork_cache::clear_artwork_cache,
             backup::export_backup,
             backup::restore_backup,
             playlist_files::import_playlist,

@@ -111,3 +111,7 @@ Resume Phase 12 with metadata editing and backup support for those edits, follow
 Phase 12 — Catalog metadata editor
 Home > Songs supports individual and batch edits to title, artist, album, genre, disc and track numbers, and artwork. Scanned file tags remain available for resetting catalog edits. Settings includes edited metadata as a selective backup category.
 On Ubuntu the packaged editor saved a title, applied an artist to two tracks, found and played an edited search result, preserved edits across a modified-file rescan and restart, exported and restored edits through the native backup dialogs and restored original tags. The generated audio file retained its checksum. TypeScript, 34 frontend tests, eight Rust tests, strict Clippy and Debian packaging passed. Updated the desktop shortcut. Next up is broader cache management.
+
+Phase 12 — Cache storage
+Settings reports the count and size of generated artwork files and stored lyrics text. Each cache has independent confirmation and cleanup. A rescan can rebuild local cover copies from embedded or folder artwork. Edited artwork, lyrics edits, playlists and the original audio remain in place.
+A disposable Ubuntu desktop test exercised cancellation, selective clearing and artwork recovery. Nine Rust tests, 34 frontend tests, TypeScript, strict Clippy and Debian packaging passed. Updated the desktop shortcut. Phase 12 still has appearance and startup preferences in the specification; Phase 13 remains planned.

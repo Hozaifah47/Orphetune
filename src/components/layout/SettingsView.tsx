@@ -1,44 +1,22 @@
 import { BackupSettings } from "./BackupSettings";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLibraryStore } from "@/stores";
 import { useCollections } from "@/stores/collectionStore";
 import { useTransfers } from "@/stores/transferStore";
-import { getDb } from "@/services/db";
-
-async function cachedTrackCount() {
-  const db = await getDb();
-  const [row] = await db.select<{ count: number }[]>("SELECT COUNT(*) AS count FROM lyrics_cache");
-  return row!.count;
-}
+import { CacheSettings } from "./CacheSettings";
 
 export function SettingsView() {
   const { libraryPath, folders, changeFolder, pickFolder, rescan, isScanning, onlineArt, setOnlineArt } = useLibraryStore();
   const { historyEnabled, setHistory } = useCollections();
   const { concurrency, setConcurrency } = useTransfers();
-  const [cached, setCached] = useState<number | null>(null);
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    cachedTrackCount().then(count => { if (active) setCached(count); })
-      .catch(reason => { if (active) setError(String(reason)); });
-    return () => { active = false; };
-  }, []);
 
   async function apply(action: () => Promise<void>) {
     setBusy(true);
     setError("");
     try { await action(); } catch (reason) { setError(String(reason)); }
     finally { setBusy(false); }
-  }
-
-  async function clearCache() {
-    const db = await getDb();
-    await db.execute("DELETE FROM lyrics_cache");
-    setCached(await cachedTrackCount());
-    setConfirm(false);
   }
 
   return <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
@@ -71,14 +49,7 @@ export function SettingsView() {
           </label>)}
         </fieldset>
       </section>
-      <section>
-        <h2 className="mb-2 font-semibold">Lyrics cache</h2>
-        <p aria-live="polite" className="text-muted">{cached === null ? "Loading…" : `${cached} cached ${cached === 1 ? "track" : "tracks"}`}</p>
-        {confirm ? <div className="mt-2 space-y-2">
-          <p>Clear downloaded lyrics? You’ll need another lookup to use those lyrics offline again. Your lyric edits are kept.</p>
-          <button className="mr-4 text-bright-red" onClick={() => void apply(clearCache)}>Confirm clear</button><button onClick={() => setConfirm(false)}>Cancel</button>
-        </div> : <button className="mt-1 text-bright-red" disabled={!cached} onClick={() => setConfirm(true)}>Clear cached lyrics</button>}
-      </section>
+      <CacheSettings />
       <BackupSettings />
       {error && <p role="alert" className="text-bright-red">{error}</p>}
     </fieldset>
