@@ -35,7 +35,7 @@ export function CoverArt({
       <div className="hud-corners-bottom" aria-hidden="true" />
       {coverPath ? (
         <img
-          src={convertFileSrc(coverPath)}
+          src={coverPath.startsWith("data:image/jpeg;base64,") ? coverPath : convertFileSrc(coverPath)}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
           loading="lazy"

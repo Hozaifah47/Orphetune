@@ -18,6 +18,8 @@ export interface ScannedTrack {
   title: string;
   artist: string;
   album: string;
+  genre?: string | null;
+  discNo?: number | null;
   trackNo: number | null;
   durationMs: number;
   format: string;

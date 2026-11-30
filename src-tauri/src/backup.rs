@@ -39,6 +39,8 @@ struct Backup {
     favorites: Vec<String>,
     history: Vec<String>,
     lyrics: Vec<(String, String)>,
+    #[serde(default)]
+    metadata: Vec<(String, String)>,
     settings: Vec<(String, String)>,
     preferences: Preferences,
 }
@@ -49,6 +51,8 @@ pub struct Selection {
     favorites: bool,
     history: bool,
     lyrics: bool,
+    #[serde(default)]
+    metadata: bool,
     settings: bool,
 }
 
@@ -77,6 +81,9 @@ async fn snapshot(pool: &SqlitePool, preferences: Preferences) -> Result<Backup,
             tracks: membership.remove(&id).unwrap_or_default(),
         });
     }
+    let metadata = sqlx::query_as("SELECT path,edits FROM tracks WHERE edits <> '{}'")
+        .fetch_all(&mut *tx)
+        .await?;
     let favorites = sqlx::query_scalar(
         "SELECT path FROM liked_tracks JOIN tracks ON tracks.id=track_id ORDER BY track_id",
     )
@@ -97,6 +104,7 @@ async fn snapshot(pool: &SqlitePool, preferences: Preferences) -> Result<Backup,
     tx.commit().await?;
     Ok(Backup {
         version: 1,
+        metadata,
         playlists,
         favorites,
         history,
@@ -155,6 +163,19 @@ async fn merge(pool: &SqlitePool, data: Backup, selection: Selection) -> Result<
         let ids: Vec<_> = data.history.into_iter().filter_map(&mut resolve).collect();
         sqlx::query("WITH imported AS (SELECT value AS id,key AS pos FROM json_each(?)), base AS MATERIALIZED (SELECT MIN(COALESCE(MIN(sequence),0),0)-(SELECT COUNT(*) FROM imported) AS start FROM recent_tracks) INSERT OR IGNORE INTO recent_tracks(sequence,track_id) SELECT start+pos,id FROM imported,base ORDER BY pos").bind(serde_json::json!(ids).to_string()).execute(&mut *tx).await.map_err(err)?;
     }
+    if selection.metadata {
+        for (path, edits) in data.metadata {
+            if let Some(id) = resolve(path) {
+                validate_edits(&edits)?;
+                sqlx::query("UPDATE tracks SET edits=? WHERE id=?")
+                    .bind(edits)
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(err)?;
+            }
+        }
+    }
     if selection.lyrics {
         for (path, value) in data.lyrics {
             if let Some(id) = resolve(path) {
@@ -184,6 +205,26 @@ async fn merge(pool: &SqlitePool, data: Backup, selection: Selection) -> Result<
         missing: missing.len(),
         preferences: selection.settings.then_some(data.preferences),
     })
+}
+
+fn validate_edits(text: &str) -> Result<(), String> {
+    let fields: HashMap<String, serde_json::Value> = serde_json::from_str(text).map_err(err)?;
+    for (key, value) in fields {
+        let valid = match key.as_str() {
+            "title" | "artist" | "album" | "genre" => value
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= 512),
+            "disc_no" | "track_no" => value.as_u64().is_some_and(|n| (1..=65535).contains(&n)),
+            "artwork" => value
+                .as_str()
+                .is_some_and(|s| s.starts_with("data:image/jpeg;base64,") && s.len() <= 256_000),
+            _ => false,
+        };
+        if !valid {
+            return Err("Invalid metadata in backup.".into());
+        }
+    }
+    Ok(())
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -249,7 +290,7 @@ pub async fn restore_backup(
     if data.version != 1 {
         return Err("Unsupported backup version.".into());
     }
-    if !app.dialog().message("Restore the selected categories? Playlists become new copies. Favorites and history are merged. Selected settings, presets and lyric edits replace matching values.").buttons(MessageDialogButtons::OkCancelCustom("Restore".into(),"Cancel".into())).blocking_show() {return Ok(None);}
+    if !app.dialog().message("Restore the selected categories? Playlists become new copies. Favorites and history are merged. Selected settings, presets, metadata edits and lyric edits replace matching values.").buttons(MessageDialogButtons::OkCancelCustom("Restore".into(),"Cancel".into())).blocking_show() {return Ok(None);}
     merge(&crate::catalog_pool(&app).await?, data, selection)
         .await
         .map(Some)
@@ -269,6 +310,7 @@ mod tests {
     async fn selective_restore_matches_paths_and_keeps_newer_local_history() {
         let src = db().await;
         sqlx::raw_sql("INSERT INTO tracks(id,path,mtime,size) VALUES(1,'/a',0,0),(2,'/b',0,0),(3,'/missing',0,0);
+        UPDATE tracks SET edits=json_object('title','Corrected') WHERE id=1;
         INSERT INTO playlists(name) VALUES ('Ordered');
         INSERT INTO playlist_tracks(playlist_id,track_id,position) VALUES(1,2,0),(1,1,1);
         INSERT INTO recent_tracks(track_id) VALUES(2),(1);
@@ -295,12 +337,18 @@ mod tests {
                 playlists: true,
                 history: true,
                 lyrics: true,
+                metadata: true,
                 settings: false,
                 favorites: true,
             },
         )
         .await
         .unwrap();
+        let title: String = sqlx::query_scalar("SELECT title FROM catalog_tracks WHERE id=10")
+            .fetch_one(&dst)
+            .await
+            .unwrap();
+        assert_eq!(title, "Corrected");
         assert_eq!(result.missing, 1);
         assert!(result.preferences.is_none());
         let order: Vec<i64> =

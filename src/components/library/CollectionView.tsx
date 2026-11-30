@@ -1,3 +1,5 @@
+import { MetadataEditor } from "./MetadataEditor";
+import type { TrackRow } from "@/services/db";
 import { useMemo, useState } from "react";
 import { useAppStore, useLibraryStore, usePlayerStore, usePlaylistStore } from "@/stores";
 import { useCollections } from "@/stores/collectionStore";
@@ -17,6 +19,7 @@ export function CollectionView({view}: {view: keyof typeof headings}) {
   const setArtist = (name: string) => useAppStore.getState().setView("artists", name);
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState(new Set<number>());
+  const [editing,setEditing] = useState<TrackRow[] | null>(null);
   const [notice, setNotice] = useState("");
   const [playlistMenu, setPlaylistMenu] = useState(false);
   const byId = useMemo(() => new Map(tracks.map(t => [t.id, t])), [tracks]);
@@ -40,6 +43,7 @@ export function CollectionView({view}: {view: keyof typeof headings}) {
   function clear() { setSelected(new Set()); setPlaylistMenu(false); }
   const button = "px-2 py-1 text-sm text-muted hover:text-white focus-visible:outline";
   return <section className="flex min-h-0 flex-1 flex-col">
+    {editing && <MetadataEditor tracks={editing} close={() => setEditing(null)} />}
     {view !== "home" && <header className="flex flex-wrap items-center gap-3 px-6 py-4">
       {artist && <button className={button} onClick={() => {setArtist("");clear();}}>All artists</button>}
       {artist && <button className={button} onClick={() => useAppStore.getState().setView("discover","artist:"+artist)}>Artist radio</button>}
@@ -58,6 +62,7 @@ export function CollectionView({view}: {view: keyof typeof headings}) {
     </div> : <>
       {ids.length > 0 && <div className="flex flex-wrap items-center gap-1 border-y border-non-text/20 px-4 py-1">
         <span className="text-xs">{ids.length} selected</span>
+        <button className={button} onClick={() => setEditing(list.filter(t => selected.has(t.id)))}>Edit metadata</button>
         {ids.length === 1 && <button className={button} onClick={() => useAppStore.getState().setView("discover","song:"+ids[0])}>Song radio</button>}
         <button className={button} onClick={() => {void setLiked(ids,!ids.every(id=>liked.has(id)));clear();}}>{ids.every(id=>liked.has(id)) ? "Unlike" : "Like"}</button>
         <button className={button} onClick={() => {enqueue(list.filter(t => selected.has(t.id)));setNotice("Added to queue");clear();}}>Queue</button>

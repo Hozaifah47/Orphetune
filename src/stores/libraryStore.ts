@@ -1,3 +1,4 @@
+import { usePlayerStore } from "./playerStore";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -189,6 +190,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   loadTracks: async () => {
     const tracks = await getAllTracks();
     set({ tracks, albums: groupAlbums(tracks) });
+    usePlayerStore.getState().refreshMetadata(tracks);
   },
 
   localSearch: async (query: string) => {

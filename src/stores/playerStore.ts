@@ -27,6 +27,7 @@ interface PlayerState {
 
   initSettings: () => Promise<void>;
   playTrack: (track: TrackRow, newQueue?: TrackRow[], ordered?: boolean) => Promise<void>;
+  refreshMetadata: (tracks: TrackRow[]) => void;
   enqueue: (track: TrackRow) => void;
   enqueueMany: (tracks: TrackRow[]) => void;
   removeQueued: (track: TrackRow) => void;
@@ -78,7 +79,7 @@ function updateMediaSession(track: TrackRow | null) {
   const artwork: MediaImage[] = [];
   if (track.cover_path) {
     artwork.push({
-      src: convertFileSrc(track.cover_path),
+      src: track.cover_path.startsWith("data:image/jpeg;base64,") ? track.cover_path : convertFileSrc(track.cover_path),
       sizes: "512x512",
       type: "image/jpeg",
     });
@@ -279,7 +280,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (request !== playbackRequest) return;
       await audioEngine.loadAndPlay(url ?? convertFileSrc(track.path), introEnd);
       if (request !== playbackRequest) return;
-      loadedTrack = track;
+      loadedTrack = get().currentTrack;
       void useCollections.getState().played(track.id);
       failedPaths.clear();
       set({ isPlaying: true });
@@ -289,6 +290,26 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         `Failed to play ${track.path}: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
+  },
+
+  refreshMetadata: tracks => {
+    const byId = new Map(tracks.map(track => [track.id, track]));
+    const entries = new Map<TrackRow, TrackRow>();
+    function refreshed(entry: TrackRow) {
+      const saved = entries.get(entry);
+      if (saved) return saved;
+      const metadata = byId.get(entry.id);
+      if (!metadata) return entry;
+      // Queue entries for repeated plays have distinct identities.
+      const updated = { ...metadata };
+      entries.set(entry, updated);
+      return updated;
+    }
+    const state = get();
+    const currentTrack = state.currentTrack && refreshed(state.currentTrack);
+    if (loadedTrack) loadedTrack = refreshed(loadedTrack);
+    set({ currentTrack, queue: state.queue.map(refreshed), originalQueue: state.originalQueue.map(refreshed) });
+    if (currentTrack) updateMediaSession(currentTrack);
   },
 
   enqueue: track => get().enqueueMany([track]),

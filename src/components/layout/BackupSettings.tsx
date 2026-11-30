@@ -9,6 +9,7 @@ const categories = {
   playlists: "Playlists and smart rules",
   favorites: "Liked songs",
   history: "Recently played",
+  metadata: "Edited track metadata and artwork",
   lyrics: "Edited lyrics and translations",
   settings: "Settings and EQ presets",
 };
@@ -17,7 +18,7 @@ interface Preferences { concurrency: number; latin: boolean }
 
 export function BackupSettings() {
   const [selecting, setSelecting] = useState(false);
-  const [selection, setSelection] = useState({ playlists: true, favorites: true, history: true, lyrics: true, settings: true });
+  const [selection, setSelection] = useState({ playlists: true, favorites: true, metadata: true, history: true, lyrics: true, settings: true });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -35,6 +36,7 @@ export function BackupSettings() {
           await usePlayerStore.getState().initSettings();
           useLibraryStore.setState({ onlineArt: await getSetting("online_art") === "true" });
         }
+        if (selection.metadata) await useLibraryStore.getState().loadTracks();
         await Promise.all([useCollections.getState().load(), usePlaylistStore.getState().loadPlaylists()]);
         setSelecting(false);
         setNotice(result.missing ? `Restored. Skipped ${result.missing} unmatched track paths.` : "Restore complete.");
@@ -47,7 +49,7 @@ export function BackupSettings() {
   }
   return <fieldset disabled={busy} className="space-y-2">
     <legend className="mb-2 font-semibold">Library backup</legend>
-    <p className="text-muted">Save playlists, favorites, history, lyric edits and preferences. Keep a separate copy of your music files. Restore matches tracks by their indexed file paths.</p>
+    <p className="text-muted">Save playlists, favorites, history, metadata, lyric edits and preferences. Keep a separate copy of your music files. Restore matches tracks by their indexed file paths.</p>
     <div className="flex flex-wrap gap-4 text-bright-red">
       <button onClick={() => void transfer(false)}>Save backup</button>
       <button aria-expanded={selecting} onClick={() => setSelecting(!selecting)}>Restore from backup</button>

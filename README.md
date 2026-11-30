@@ -52,6 +52,8 @@ cd src-tauri && cargo check
 
 ## Downloading music
 
+In **Home → Songs**, select one or more tracks and choose **Edit metadata**. You can change the title, artist, album, genre, disc and track numbers, or artwork. Batch edits apply only the fields you fill in. **Use original tags** restores the scanned values. Edits live in Orphetune’s catalog and can be included in a library backup.
+
 Open **Settings → Music library → Add folder** to include another music folder. **Rescan library** checks every selected folder. The first folder is the download destination until you choose **Use for downloads** beside another folder. Removing a folder asks for confirmation and restarts the player. Its files and saved playlist entries are kept.
 
 In Search, enter a title, choose Search Web, and select Download on a result you have permission to save. Choose a music library folder when prompted. The row reports transfer progress and MP3 processing, then shows the file path and an Open Downloads button. The Downloads playlist is also available from Playlists after restarting. A failed transfer shows its error on the result and can be retried.

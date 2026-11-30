@@ -23,6 +23,8 @@ export interface TrackRow {
   title: string;
   artist: string;
   album: string;
+  genre?: string | null;
+  disc_no?: number | null;
   track_no: number | null;
   duration_ms: number;
   format: string;
@@ -37,12 +39,12 @@ export async function upsertTracks(tracks: ScannedTrack[]): Promise<void> {
   if (tracks.length === 0) return;
   const values = tracks.flatMap(t => [
     t.path, t.mtime, t.size, t.title, t.artist, t.album,
-    t.trackNo, t.durationMs, t.format, t.coverPath,
+    t.genre ?? null, t.discNo ?? null, t.trackNo, t.durationMs, t.format, t.coverPath,
   ]);
-  const placeholders = tracks.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
+  const placeholders = tracks.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
   const d = await getDb();
   await d.execute(
-    `INSERT INTO tracks (path, mtime, size, title, artist, album, track_no, duration_ms, format, cover_path)
+    `INSERT INTO tracks (path, mtime, size, title, artist, album, genre, disc_no, track_no, duration_ms, format, cover_path)
      VALUES ${placeholders}
      ON CONFLICT(path) DO UPDATE SET
        mtime = excluded.mtime,
@@ -50,6 +52,7 @@ export async function upsertTracks(tracks: ScannedTrack[]): Promise<void> {
        title = excluded.title,
        artist = excluded.artist,
        album = excluded.album,
+       genre = excluded.genre, disc_no = excluded.disc_no,
        track_no = excluded.track_no,
        duration_ms = excluded.duration_ms,
        format = excluded.format,
@@ -86,7 +89,7 @@ const inLibrary = "EXISTS (SELECT 1 FROM json_each(?) AS folder WHERE instr(trac
 export async function getAllTracks(): Promise<TrackRow[]> {
   const d = await getDb();
   return d.select<TrackRow[]>(
-    `SELECT * FROM tracks WHERE ${inLibrary} ORDER BY artist, album, track_no, title`, [await folderPrefixes()],
+    `SELECT * FROM catalog_tracks AS tracks WHERE ${inLibrary} ORDER BY artist, album, disc_no, track_no, title`, [await folderPrefixes()],
   );
 }
 
@@ -101,9 +104,9 @@ export async function searchTracks(query: string): Promise<TrackRow[]> {
   const d = await getDb();
   const words = query.trim().split(/\s+/).filter(Boolean).slice(0, 12);
   if (!words.length) return [];
-  const conditions = words.map(() => "instr(lower(title || ' ' || artist || ' ' || album), lower(?)) > 0");
+  const conditions = words.map(() => "instr(lower(title || ' ' || artist || ' ' || album || ' ' || coalesce(genre,'')), lower(?)) > 0");
   return d.select<TrackRow[]>(
-    `SELECT * FROM tracks WHERE ${inLibrary} AND ${conditions.join(" AND ")}
+    `SELECT * FROM catalog_tracks AS tracks WHERE ${inLibrary} AND ${conditions.join(" AND ")}
      ORDER BY title = ? COLLATE NOCASE DESC, artist, album, track_no, title LIMIT 100`,
     [await folderPrefixes(), ...words, query.trim()],
   );
@@ -134,7 +137,7 @@ export async function radioNeighbors(seed: number | string): Promise<Map<number,
   const rows = await db.select<{track_id:number; lists:number}[]>(
     `WITH seed_lists AS (
        SELECT DISTINCT pt.playlist_id FROM playlist_tracks pt
-       JOIN tracks t ON t.id=pt.track_id JOIN playlists p ON p.id=pt.playlist_id
+       JOIN catalog_tracks t ON t.id=pt.track_id JOIN playlists p ON p.id=pt.playlist_id
        WHERE p.system_key IS NULL AND p.smart_rule IS NULL AND ${predicate}
      )
      SELECT pt.track_id, COUNT(*) AS lists FROM playlist_tracks pt
@@ -179,7 +182,7 @@ export async function getPlaylistTracks(
 ): Promise<TrackRow[]> {
   const d = await getDb();
   return d.select<TrackRow[]>(
-    `SELECT t.* FROM tracks t
+    `SELECT t.* FROM catalog_tracks t
      JOIN playlist_tracks pt ON pt.track_id = t.id
      WHERE pt.playlist_id = $1
      ORDER BY pt.position, pt.id`,

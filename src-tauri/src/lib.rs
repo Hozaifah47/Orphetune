@@ -97,6 +97,24 @@ fn get_migrations() -> Vec<Migration> {
             sql: "ALTER TABLE playlists ADD COLUMN smart_rule TEXT;",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 5,
+            description: "catalog metadata overrides",
+            sql: r#"ALTER TABLE tracks ADD COLUMN genre TEXT;
+                ALTER TABLE tracks ADD COLUMN disc_no INTEGER;
+                ALTER TABLE tracks ADD COLUMN edits TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(edits) AND json_type(edits)='object');
+                UPDATE tracks SET mtime=-1;
+                CREATE VIEW catalog_tracks AS SELECT id,path,mtime,size,
+                    coalesce(edits->>'title',title) AS title,
+                    coalesce(edits->>'artist',artist) AS artist,
+                    coalesce(edits->>'album',album) AS album,
+                    coalesce(edits->>'genre',genre) AS genre,
+                    coalesce(edits->>'track_no',track_no) AS track_no,
+                    coalesce(edits->>'disc_no',disc_no) AS disc_no,
+                    coalesce(edits->>'artwork',cover_path) AS cover_path,
+                    duration_ms,format FROM tracks;"#,
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
