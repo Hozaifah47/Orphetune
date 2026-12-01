@@ -14,7 +14,7 @@
 | 9 | Advanced audio controls | Ubuntu EQ, normalization, headroom and transition measurements in AUDIO_ENGINE.md |
 | 10 | Local discovery and personalization | Ubuntu offline mixes, radio and smart-playlist checkpoint. Detailed listening signals follow in phase 11 |
 | 11 | Statistics and listening insights | Requires persisted history |
-| 12 | Customization and portability | In progress. Settings, lyrics cache controls, M3U interchange, selective backup restore, multiple library folders, catalog metadata editing, cache storage management, appearance/startup preferences, offline mode, automatic lyrics, download encoding and keyboard seeking verified on Ubuntu |
+| 12 | Customization and portability | In progress. Settings, lyrics cache controls, M3U interchange, selective backup restore, multiple library folders, catalog metadata editing, cache storage management, appearance/startup preferences, offline mode, automatic lyrics, download encoding and keyboard seeking verified on Ubuntu. Output routing is capability-dependent. Ubuntu system routing verified, physical-device and cross-platform acceptance pending |
 | 13 | Optional connected experience | Requested after phase 12. Integration and synchronization design pending |
 | 14 | Production hardening and cross-platform packaging | Stable-release gate |
 

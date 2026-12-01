@@ -1,3 +1,4 @@
+import { changeAudioOutput, restoreAudioOutput } from "./audioOutput";
 import { frequencies, playbackGain, readEq, type EqSettings, type GainTags } from "./equalizer";
 export type { EqSettings } from "./equalizer";
 
@@ -14,6 +15,7 @@ class AudioEngine {
   private boostDb = 0;
   private gainNode: GainNode | null = null;
   private initialized = false;
+  private outputReady: Promise<void> = Promise.resolve();
   private volume = 0.8;
   private eq = readEq(null);
   private sourceRevision = 0;
@@ -34,6 +36,8 @@ class AudioEngine {
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.audioCtx = new AudioContextClass();
+
+    this.outputReady = restoreAudioOutput(this.audioCtx);
 
     // Source node
     this.sourceNode = this.audioCtx.createMediaElementSource(this.audio);
@@ -75,11 +79,18 @@ class AudioEngine {
     this.initialized = true;
   }
 
+  public async setOutputDevice(id: string): Promise<void> {
+    this.init();
+    await this.outputReady;
+    await changeAudioOutput(this.audioCtx!, id);
+  }
+
   public async ensureContext(): Promise<void> {
     this.init();
     if (this.audioCtx && this.audioCtx.state === "suspended") {
       await this.audioCtx.resume();
     }
+    await this.outputReady;
   }
 
   public setCallbacks(callbacks: {

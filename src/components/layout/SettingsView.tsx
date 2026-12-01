@@ -1,3 +1,4 @@
+import { AudioOutputSetting } from "./AudioOutputSetting";
 import { useMediaDefaults } from "@/stores/mediaDefaults";
 import { useNetwork } from "@/stores/networkStore";
 import { AppearanceSettings } from "./AppearanceSettings";
@@ -75,6 +76,7 @@ export function SettingsView() {
         </fieldset>
       </section>
       <section><h2 className="mb-2 font-semibold">Playback</h2>
+        <AudioOutputSetting />
         <Choice label="Seek bar arrow keys" options={[5,10,30] as const} value={values.seekSeconds} display={v => v + " seconds"} change={seekSeconds => void apply(() => save({seekSeconds}))}/>
       </section>
       <CacheSettings />

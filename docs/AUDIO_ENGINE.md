@@ -13,3 +13,5 @@ Ten-band mode uses octave-spaced peaking filters from 31 Hz to 16 kHz with Q equ
 In native Ubuntu playback, a 1 kHz fixture measured 0.09725 RMS at flat settings. A +6 dB adjustment measured 0.19410 with headroom disabled and 0.09728 with it enabled. A −6 dB track gain tag measured 0.04876 after resetting the EQ. The gain setting survived restart.
 
 The single audio element changes sources after the ended event. A 500 Hz to 1.5 kHz FLAC transition had 20 silent 10 ms bins on the isolated Ubuntu monitor. Sample-contiguous playback requires a different scheduling strategy. Crossfade needs two concurrently decoded tracks, overlapping gain envelopes and lifetime management for both local playback URLs. Neither transition mode is offered by this build.
+
+Playback settings can route the existing Web Audio graph to an output device when the runtime exposes AudioContext.setSinkId and device enumeration. Device choices stay on the current machine. If a saved output cannot be restored, playback uses the system default. Ubuntu WebKitGTK uses the system sound settings.
