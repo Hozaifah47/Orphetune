@@ -230,6 +230,7 @@ pub async fn fetch_cover_art(
         });
     }
 
+    crate::require_online(&app).await?;
     // 1. Try iTunes Search API.
     let _ = on_event.send(ScanEvent::Log {
         level: "FETCH".into(),
@@ -433,6 +434,7 @@ pub async fn search_web_tracks(
     app: tauri::AppHandle,
     query: String,
 ) -> Result<Vec<crate::sidecar::WebSearchResult>, String> {
+    crate::require_online(&app).await?;
     crate::sidecar::search_web(&app, &query).await
 }
 
@@ -442,9 +444,11 @@ pub async fn download_track(
     video_id: String,
     dest_dir: String,
     source: Option<crate::sidecar::SourceSelection>,
+    encoding: Option<crate::sidecar::DownloadEncoding>,
     on_event: Channel<crate::sidecar::DownloadEvent>,
 ) -> Result<ScannedTrack, String> {
-    crate::sidecar::download_track(app, video_id, dest_dir, source, on_event).await
+    crate::require_online(&app).await?;
+    crate::sidecar::download_track(app, video_id, dest_dir, source, encoding, on_event).await
 }
 
 #[tauri::command]
@@ -455,11 +459,13 @@ pub async fn cancel_download(app: tauri::AppHandle, video_id: String) -> Result<
 
 #[tauri::command]
 pub async fn fetch_lyrics(
+    app: tauri::AppHandle,
     artist: String,
     title: String,
     album: String,
     duration_s: f64,
 ) -> Result<crate::lyrics::LyricsResult, String> {
+    crate::require_online(&app).await?;
     crate::lyrics::fetch_lyrics(&artist, &title, &album, duration_s).await
 }
 
@@ -471,7 +477,11 @@ struct IntroSegment {
 }
 
 #[tauri::command]
-pub async fn lookup_intro(video_id: String, duration: f64) -> Result<f64, String> {
+pub async fn lookup_intro(
+    app: tauri::AppHandle,
+    video_id: String,
+    duration: f64,
+) -> Result<f64, String> {
     if video_id.len() != 11
         || !video_id
             .bytes()
@@ -479,6 +489,7 @@ pub async fn lookup_intro(video_id: String, duration: f64) -> Result<f64, String
     {
         return Err("Invalid video identifier".into());
     }
+    crate::require_online(&app).await?;
     let response = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(2))
         .build()

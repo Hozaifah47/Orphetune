@@ -1,3 +1,5 @@
+import { useMediaDefaults, type DownloadEncoding } from "./mediaDefaults";
+import { useNetwork } from "@/stores/networkStore";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { SourceSelection, WebSearchResult } from "@/services/tauriCommands";
@@ -6,6 +8,7 @@ import { useSearchStore } from "./searchStore";
 interface Job {
   item: WebSearchResult;
   source?: SourceSelection;
+  encoding?: DownloadEncoding;
   state: "queued" | "active" | "interrupted" | "complete" | "error" | "cancelled";
   detail?: string;
   path?: string;
@@ -27,12 +30,13 @@ function update(id: string, changes: Partial<Job>) {
 }
 
 function pump() {
+  if (useNetwork.getState().offline) return;
   const { jobs, concurrency } = useTransfers.getState();
   const active = jobs.filter(j => j.state === "active").length;
   const capacity = Math.max(0, concurrency - active);
   for (const job of jobs.filter(j => j.state === "queued").slice(0, capacity)) {
     update(job.item.id, { state: "active" });
-    void useSearchStore.getState().triggerDownload(job.item, job.source).then(() => {
+    void useSearchStore.getState().triggerDownload(job.item, job.source, job.encoding).then(() => {
       const result = useSearchStore.getState().downloads[job.item.id];
       update(job.item.id, {
         state: result?.status === "complete" ? "complete" : result?.status === "cancelled" ? "cancelled" : "error",
@@ -52,7 +56,8 @@ export const useTransfers = create<Transfers>()(persist((set) => ({
       const ids = new Set(jobs.map(j => j.item.id));
       for (const item of items) {
         if (ids.has(item.id)) continue;
-        jobs.push({ item, source, state: "queued" });
+        const {format, quality} = useMediaDefaults.getState().values;
+        jobs.push({ item, source, encoding: source ? undefined : {format, quality}, state: "queued" });
         ids.add(item.id);
       }
       return { jobs };
@@ -95,3 +100,7 @@ export const useTransfers = create<Transfers>()(persist((set) => ({
       jobs: (data?.jobs ?? []).map(job => job.state === "active" || job.state === "queued" ? { ...job, state: "interrupted" as const } : job) };
   },
 }));
+
+useNetwork.subscribe((next, previous) => {
+  if (previous.offline && !next.offline) pump();
+});

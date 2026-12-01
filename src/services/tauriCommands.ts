@@ -1,3 +1,4 @@
+import type { DownloadEncoding } from "@/stores/mediaDefaults";
 import { invoke, Channel } from "@tauri-apps/api/core";
 
 // ─── Scan Events (matches Rust ScanEvent enum) ──────────────────────
@@ -134,13 +135,14 @@ export async function downloadTrack(
   destDir: string,
   onEvent: (event: DownloadEventData) => void,
   source?: SourceSelection,
+  encoding?: DownloadEncoding,
 ): Promise<ScannedTrack> {
   const channel = new Channel<DownloadEventData>();
   channel.onmessage = onEvent;
   return invoke<ScannedTrack>("download_track", {
     videoId,
     destDir,
-    source,
+    source, encoding,
     onEvent: channel,
   });
 }

@@ -1,3 +1,4 @@
+import type { DownloadEncoding } from "./mediaDefaults";
 import type { SourceSelection } from "@/services/tauriCommands";
 import { create } from "zustand";
 import {
@@ -33,7 +34,7 @@ interface SearchState {
 
   setQuery: (query: string) => Promise<void>;
   searchWeb: (query?: string) => Promise<void>;
-  triggerDownload: (item: WebSearchResult, source?: SourceSelection) => Promise<void>;
+  triggerDownload: (item: WebSearchResult, source?: SourceSelection, encoding?: DownloadEncoding) => Promise<void>;
   cancelActiveDownload: (videoId: string) => Promise<void>;
 }
 
@@ -91,7 +92,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     }
   },
 
-  triggerDownload: async (item, source) => {
+  triggerDownload: async (item, source, encoding) => {
     const previous = get().downloads[item.id]?.status;
     if (previous === "choosing" || previous === "downloading" || previous === "saving" || previous === "verifying") return;
     const update = (status: Omit<DownloadStatus, "videoId">) => {
@@ -116,7 +117,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
         if (event.event === "Transfer") update({status: "downloading", percent: event.data.percent ?? undefined, metrics: event.data});
         if (event.event === "Progress") update({ status: "downloading", percent: event.data.percent });
         if (event.event === "Log") addLog("FETCH", event.data.message);
-      }, source);
+      }, source, encoding);
       update({ status: "saving", path: track.path });
       await saveDownload(track);
       update({ status: "complete", path: track.path });

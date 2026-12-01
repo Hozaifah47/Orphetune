@@ -119,3 +119,9 @@ A disposable Ubuntu desktop test exercised cancellation, selective clearing and 
 Phase 12 — Appearance and startup
 Settings now saves song row density, sidebar width, album cover size, lyric font size and spacing, reduced motion and the startup page. Appearance preferences are included when backing up settings. Existing installations default to Home and the original layout. The Lyrics options use the same saved text and spacing preferences as Settings.
 A disposable Ubuntu profile verified all six appearance switches, a measured sidebar width change, and opening directly on Songs after restart. Thirty-six frontend tests, nine Rust tests, strict Clippy, TypeScript and Debian packaging passed. Updated the desktop shortcut. Windows and macOS runtime verification remains open.
+
+Phase 12 — Offline mode, download defaults and keyboard seeking
+Settings can pause new network activity on this device and independently control automatic lyrics lookup. Requests already in progress can finish. Backup includes automatic lyrics and media defaults. Offline mode stays with the device.
+New download jobs remember the selected MP3 or M4A format and encoding quality when queued. The seek bar supports arrow steps of 5, 10 or 30 seconds. Page Up and Page Down move twice the configured interval.
+The packaged Ubuntu app retained preferences across restart, played a local track offline and advanced 30 seconds with the keyboard. A controlled local audio source exercised the Download button, bundled yt-dlp and FFmpeg with the 128 kbps option, and SQLite Downloads membership. ffprobe confirmed AAC in the saved M4A. Live provider availability was outside this check.
+All 39 frontend and nine Rust tests, strict Clippy, TypeScript, Debian packaging and the packaged transfer cancellation check passed. Audio output selection on supported backends and Windows/macOS acceptance remain open. Phase 13 follows Phase 12.

@@ -23,6 +23,19 @@ async fn catalog_pool(app: &tauri::AppHandle) -> Result<sqlx::SqlitePool, String
     Ok(pool.clone())
 }
 
+async fn require_online(app: &tauri::AppHandle) -> Result<(), String> {
+    let pool = catalog_pool(app).await?;
+    let offline: Option<String> =
+        sqlx::query_scalar("SELECT value FROM settings WHERE key='offline_mode'")
+            .fetch_optional(&pool)
+            .await
+            .map_err(|e| e.to_string())?;
+    if offline.as_deref() == Some("true") {
+        return Err("Offline mode is enabled. Turn it off in Settings to connect.".into());
+    }
+    Ok(())
+}
+
 fn get_migrations() -> Vec<Migration> {
     vec![
         Migration {

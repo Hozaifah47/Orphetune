@@ -1,3 +1,4 @@
+import { useNetwork } from "@/stores/networkStore";
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useAppStore, usePlayerStore, useSearchStore } from "@/stores";
@@ -9,13 +10,14 @@ export function GlobalSearch() {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(-1);
+  const offline = useNetwork(s => s.offline);
   const groups = useCollectionMatches();
   function showResults() { setView("search"); }
   const items = [
     ...localResults.slice(0,4).map(track => ({kind:"Song",label:track.title + " · " + track.artist,
       open:() => void usePlayerStore.getState().playTrack(track, localResults)})),
     ...groups.playlists.slice(0,2), ...groups.artists.slice(0,2), ...groups.albums.slice(0,2),
-    ...(webResults.length ? [{kind:"Online",label:`View online results (${webResults.length})`,open:showResults}] : []),
+    ...(!offline && webResults.length ? [{kind:"Online",label:`View online results (${webResults.length})`,open:showResults}] : []),
     {kind:"Search",label:"View all results",open:showResults},
   ];
   const visible = open && Boolean(query.trim());

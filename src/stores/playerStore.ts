@@ -1,3 +1,5 @@
+import { useMediaDefaults } from "@/stores/mediaDefaults";
+import { useNetwork } from "@/stores/networkStore";
 import { readEq, type GainTags } from "@/services/equalizer";
 import { useCollections } from "./collectionStore";
 import { create } from "zustand";
@@ -214,11 +216,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           }
         });
         navigator.mediaSession.setActionHandler("seekbackward", (details) => {
-          const offset = details.seekOffset || 10;
+          const offset = details.seekOffset || useMediaDefaults.getState().values.seekSeconds * 2;
           get().seek(get().currentTime - offset);
         });
         navigator.mediaSession.setActionHandler("seekforward", (details) => {
-          const offset = details.seekOffset || 10;
+          const offset = details.seekOffset || useMediaDefaults.getState().values.seekSeconds * 2;
           get().seek(get().currentTime + offset);
         });
       }
@@ -268,8 +270,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const key = "intro_" + track.id;
       const marker = await Promise.resolve(getSetting(key)).catch(() => null);
       let saved = Number(marker);
-      const videoId = track.path.match(/\[([A-Za-z0-9_-]{11})\]\.mp3$/i)?.[1];
-      if (marker == null && videoId && request === playbackRequest) {
+      const videoId = track.path.match(/\[([A-Za-z0-9_-]{11})\]\.(?:mp3|m4a)$/i)?.[1];
+      if (!useNetwork.getState().offline && marker == null && videoId && request === playbackRequest) {
         saved = await invoke<number>("lookup_intro", { videoId, duration: track.duration_ms / 1000 }).catch(() => 0);
         if (saved > 0) void persistSetting(key, String(saved));
       }

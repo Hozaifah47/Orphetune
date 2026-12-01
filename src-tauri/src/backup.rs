@@ -17,6 +17,8 @@ const SETTINGS: &[&str] = &[
     "eq_presets",
     "listening_history",
     "online_art",
+    "automatic_lyrics",
+    "media_defaults",
     "appearance",
 ];
 

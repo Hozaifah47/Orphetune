@@ -1,3 +1,4 @@
+import { useNetwork } from "@/stores/networkStore";
 import { create } from "zustand";
 import {
   getCachedLyrics,
@@ -55,7 +56,13 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
       }
       const cached = refresh ? null : await getCachedLyrics(track.id);
       if (active !== requestId) return;
-      const data = cached && (cached.synced || cached.plain || cached.instrumental)
+      const available = cached && (cached.synced || cached.plain || cached.instrumental);
+      const { offline, automaticLyrics } = useNetwork.getState();
+      if (!available && (offline || (!refresh && !automaticLyrics))) {
+        set({ isLoading: false, error: offline ? "Lyrics unavailable offline for this track." : "Automatic lookup is off. Select Refetch to look up lyrics." });
+        return;
+      }
+      const data = available
         ? { synced: cached.synced, plain: cached.plain, instrumental: Boolean(cached.instrumental) }
         : await fetchLyrics(track.artist, track.title, track.album, Math.max(0, track.duration_ms / 1000));
       if (active !== requestId) return;

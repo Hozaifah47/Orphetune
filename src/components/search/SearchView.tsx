@@ -1,3 +1,5 @@
+import { useMediaDefaults } from "@/stores/mediaDefaults";
+import { useNetwork } from "@/stores/networkStore";
 import { SourceFormats } from "./SourceFormats";
 import { useTransfers } from "@/stores/transferStore";
 import { useCollectionMatches } from "./useCollectionMatches";
@@ -26,8 +28,11 @@ export function SearchView() {
   const groups = useCollectionMatches();
   const localResults = useSearchStore((s) => s.localResults);
   const webError = useSearchStore(s => s.webError);
-  const webResults = useSearchStore((s) => s.webResults);
+  const format = useMediaDefaults(s => s.values.format.toUpperCase());
+  const offline = useNetwork(s => s.offline);
+  const savedResults = useSearchStore((s) => s.webResults);
   const isSearchingWeb = useSearchStore((s) => s.isSearchingWeb);
+  const webResults = offline ? [] : savedResults;
   const searchWeb = useSearchStore((s) => s.searchWeb);
   const downloads = useSearchStore((s) => s.downloads);
   const { jobs, enqueue, retry } = useTransfers();
@@ -42,8 +47,8 @@ export function SearchView() {
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-4 gap-4">
       <div className="flex items-center justify-end gap-4 text-sm text-muted">
         <button onClick={() => useAppStore.getState().setView("downloads")}>Download activity</button>
-        <button disabled={!query.trim() || isSearchingWeb} onClick={() => void searchWeb()} className="flex items-center gap-2 py-2 text-white disabled:text-muted">
-          <Globe size={15}/>{isSearchingWeb ? "Searching online…" : "Search online"}</button>
+        <button disabled={offline || !query.trim() || isSearchingWeb} onClick={() => void searchWeb()} className="flex items-center gap-2 py-2 text-white disabled:text-muted">
+          <Globe size={15}/>{offline ? "Offline mode" : isSearchingWeb ? "Searching online…" : "Search online"}</button>
       </div>
       {/* Terminal Log During Operations */}
       {isSearchingWeb && (
@@ -141,7 +146,7 @@ export function SearchView() {
               Online discovery
             </h3>
             <span className="font-mono text-xs text-muted">
-              {webResults.length > 1 && <button className="mr-3 text-white hover:underline" onClick={() => enqueue(selected.length ? webResults.filter(item => selected.includes(item.id)) : webResults)}>{selected.length ? "Queue selected" : "Queue all"} as MP3</button>}{String(webResults.length)} results
+              {webResults.length > 1 && <button className="mr-3 text-white hover:underline" onClick={() => enqueue(selected.length ? webResults.filter(item => selected.includes(item.id)) : webResults)}>{selected.length ? "Queue selected" : "Queue all"} as {format}</button>}{String(webResults.length)} results
             </span>
           </div>
 
@@ -149,7 +154,7 @@ export function SearchView() {
             <p className="font-sans text-xs text-muted py-6">
               {isSearchingWeb
                 ? "Querying online sources..."
-                : "Search online via yt-dlp to discover and download tracks."}
+                : offline ? "Turn off offline mode in Settings to search online." : "Search online via yt-dlp to discover and download tracks."}
             </p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -225,7 +230,7 @@ export function SearchView() {
                           <button
                             onClick={() => job ? retry(item.id) : enqueue([item])}
                             className="flex items-center gap-1 bg-crimson px-2.5 py-1 font-sans text-xs text-white transition-fast hover:bg-bright-red hover:text-bg-dark"
-                            title={isError ? "Retry download" : "Download as MP3"}
+                            title={isError ? "Retry download" : `Download as ${format}`}
                           >
                             <Download size={12} />
                             <span>{isError ? "Retry" : "Download"}</span>

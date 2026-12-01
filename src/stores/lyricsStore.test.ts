@@ -1,3 +1,4 @@
+import { useNetwork } from "./networkStore";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useLyricsStore } from "./lyricsStore";
 import { localLyrics, fetchLyrics, getCachedLyrics, saveLyrics, type TrackRow } from "@/services";
@@ -12,6 +13,7 @@ const track: TrackRow = { id: 1, title: "First", artist: "Artist", album: "Album
 
 beforeEach(() => {
   vi.resetAllMocks();
+  useNetwork.setState({offline:false, automaticLyrics:true});
   useLyricsStore.getState().clear();
   vi.mocked(localLyrics).mockResolvedValue(null);
   vi.mocked(getCachedLyrics).mockResolvedValue(null);
@@ -62,4 +64,23 @@ it("uses lyrics from the music folder without contacting a provider", async () =
   expect(useLyricsStore.getState().lyrics?.lines[0]?.words).toHaveLength(2);
   expect(fetchLyrics).not.toHaveBeenCalled();
   expect(saveLyrics).not.toHaveBeenCalled();
+});
+
+it("uses cached lyrics offline and skips a network request on a cache miss", async () => {
+  useNetwork.setState({offline:true});
+  await useLyricsStore.getState().loadLyricsForTrack(track);
+  expect(useLyricsStore.getState().error).toMatch(/offline/i);
+  vi.mocked(getCachedLyrics).mockResolvedValue({track_id:1, synced:null, plain:"saved", instrumental:0, fetched_at:1});
+  await useLyricsStore.getState().loadLyricsForTrack(track);
+  expect(useLyricsStore.getState().plainLyrics).toBe("saved");
+  expect(fetchLyrics).not.toHaveBeenCalled();
+});
+
+it("allows a manual provider lookup when automatic retrieval is disabled", async () => {
+  useNetwork.setState({automaticLyrics:false});
+  await useLyricsStore.getState().loadLyricsForTrack(track);
+  expect(fetchLyrics).not.toHaveBeenCalled();
+  vi.mocked(fetchLyrics).mockResolvedValue({synced:null, plain:"manual", instrumental:false});
+  await useLyricsStore.getState().loadLyricsForTrack(track,true);
+  expect(useLyricsStore.getState().plainLyrics).toBe("manual");
 });

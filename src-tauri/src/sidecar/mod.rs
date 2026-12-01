@@ -279,6 +279,24 @@ fn video_url(video_id: &str) -> Result<String, String> {
     Ok(format!("https://www.youtube.com/watch?v={video_id}"))
 }
 
+#[derive(Deserialize)]
+pub struct DownloadEncoding {
+    format: String,
+    quality: String,
+}
+
+impl DownloadEncoding {
+    fn options(&self) -> Result<(&str, &str), String> {
+        if matches!(self.format.as_str(), "mp3" | "m4a")
+            && matches!(self.quality.as_str(), "0" | "192K" | "128K")
+        {
+            Ok((&self.format, &self.quality))
+        } else {
+            Err("Unsupported download encoding.".into())
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct SourceSelection {
     id: String,
@@ -323,7 +341,11 @@ pub struct SourceFormat {
 }
 
 #[tauri::command]
-pub async fn source_formats(video_id: String) -> Result<Vec<SourceFormat>, String> {
+pub async fn source_formats(
+    app: tauri::AppHandle,
+    video_id: String,
+) -> Result<Vec<SourceFormat>, String> {
+    crate::require_online(&app).await?;
     let url = video_url(&video_id)?;
     let output = Command::new(resolve_sidecar_path("yt-dlp")?)
         .args([
@@ -411,8 +433,14 @@ pub async fn download_track(
     video_id: String,
     dest_dir: String,
     source: Option<SourceSelection>,
+    encoding: Option<DownloadEncoding>,
     on_event: Channel<DownloadEvent>,
 ) -> Result<ScannedTrack, String> {
+    let (format, quality) = encoding
+        .as_ref()
+        .map(DownloadEncoding::options)
+        .transpose()?
+        .unwrap_or(("mp3", "0"));
     let dest_path = crate::library_access::authorize(&app, std::path::Path::new(&dest_dir), true)?;
     let video_url = video_url(&video_id)?;
     let ffmpeg_path = resolve_sidecar_path("ffmpeg")?;
@@ -457,9 +485,9 @@ pub async fn download_track(
         cmd.args([
             "-x",
             "--audio-format",
-            "mp3",
+            format,
             "--audio-quality",
-            "0",
+            quality,
             "--sponsorblock-remove",
             "sponsor,selfpromo,music_offtopic",
             "--embed-metadata",
@@ -595,7 +623,7 @@ pub async fn download_track(
     let file_path = downloaded_path.ok_or("yt-dlp did not report the completed audio path.")?;
     if !file_path
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case(source.as_ref().map_or("mp3", |s| &s.ext)))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(source.as_ref().map_or(format, |s| &s.ext)))
     {
         return Err("The downloaded file has an unexpected format.".into());
     }

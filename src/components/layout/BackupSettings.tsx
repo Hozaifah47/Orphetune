@@ -1,3 +1,5 @@
+import { useMediaDefaults } from "@/stores/mediaDefaults";
+import { useNetwork } from "@/stores/networkStore";
 import { useAppearance } from "@/stores/appearanceStore";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -31,7 +33,7 @@ export function BackupSettings() {
         const result = await invoke<{missing: number; preferences: Preferences | null} | null>("restore_backup", {selection});
         if (!result) return;
         if (result.preferences) {
-          await useAppearance.getState().load();
+          await Promise.all([useAppearance.getState().load(), useNetwork.getState().load(), useMediaDefaults.getState().load()]);
           useTransfers.getState().setConcurrency(result.preferences.concurrency);
           localStorage.setItem("lyrics-script", result.preferences.latin ? "latin" : "original");
           usePlayerStore.setState({ initialized: false });

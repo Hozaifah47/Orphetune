@@ -1,3 +1,5 @@
+import { useMediaDefaults } from "./mediaDefaults";
+import { useNetwork } from "./networkStore";
 import { expect, it, vi } from "vitest";
 import { useTransfers } from "./transferStore";
 import { useSearchStore } from "./searchStore";
@@ -23,5 +25,20 @@ it("continues a reordered batch after a failed item and skips duplicate requests
   store.cancel("b");
   completions.get("c")!();
   await vi.waitFor(() => expect(useTransfers.getState().jobs.map(j => j.state)).toEqual(["error","complete","cancelled"]));
+  vi.restoreAllMocks();
+});
+
+it("leaves offline transfers queued until connectivity is enabled", async () => {
+  useNetwork.setState({offline:true});
+  const run = vi.spyOn(useSearchStore.getState(), "triggerDownload").mockResolvedValue(undefined);
+  const item = {id:"offline", title:"Local queue", uploader:"", duration:0, thumbnail:null};
+  const previous = useMediaDefaults.getState().values;
+  useMediaDefaults.setState({values: {...previous, format:"m4a", quality:"128K"}});
+  useTransfers.getState().enqueue([item]);
+  useMediaDefaults.setState({values:previous});
+  expect(useTransfers.getState().jobs.find(j => j.item.id===item.id)?.state).toBe("queued");
+  expect(run).not.toHaveBeenCalled();
+  useNetwork.setState({offline:false});
+  await vi.waitFor(() => expect(run).toHaveBeenCalledWith(item,undefined,{format:"m4a",quality:"128K"}));
   vi.restoreAllMocks();
 });

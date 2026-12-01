@@ -1,3 +1,4 @@
+import { useNetwork } from "@/stores/networkStore";
 import { usePlayerStore } from "./playerStore";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
@@ -203,12 +204,12 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
 async function fillMissingCovers(): Promise<void> {
   const store = useLibraryStore;
-  if (store.getState().loadingCovers) return;
+  if (useNetwork.getState().offline || store.getState().loadingCovers) return;
   store.setState({ loadingCovers: true });
   try {
     const albums = store.getState().albums.filter(album => !album.coverPath && album.name !== "Unknown Album");
     for (const {artist, name} of albums) {
-      if (!store.getState().onlineArt) break;
+      if (useNetwork.getState().offline || !store.getState().onlineArt) break;
       const result = await fetchCoverArt(artist, name, event => {
         if (event.event === "Log") useLogStore.getState().addEntry("FETCH", event.data.message);
       });

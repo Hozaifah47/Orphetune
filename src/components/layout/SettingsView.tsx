@@ -1,3 +1,5 @@
+import { useMediaDefaults } from "@/stores/mediaDefaults";
+import { useNetwork } from "@/stores/networkStore";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { BackupSettings } from "./BackupSettings";
 import { useState } from "react";
@@ -6,9 +8,22 @@ import { useCollections } from "@/stores/collectionStore";
 import { useTransfers } from "@/stores/transferStore";
 import { CacheSettings } from "./CacheSettings";
 
+function Choice<T extends string | number>({label, options, value, display, change}: {
+  label: string; options: readonly T[]; value: T; display: (value:T) => string; change: (value:T) => void;
+}) {
+  return <fieldset className="mb-2 flex flex-wrap gap-x-4"><legend className="mb-1 text-muted">{label}</legend>
+    {options.map(option => <label key={option} className="cursor-pointer">
+      <input type="radio" name={label} checked={option === value} onChange={() => change(option)} className="peer sr-only"/>
+      <span className="block border-b-2 border-transparent py-1 peer-checked:border-crimson peer-checked:text-bright-red peer-focus-visible:outline peer-focus-visible:outline-bright-red">{display(option)}</span>
+    </label>)}
+  </fieldset>;
+}
+
 export function SettingsView() {
   const { libraryPath, folders, changeFolder, pickFolder, rescan, isScanning, onlineArt, setOnlineArt } = useLibraryStore();
+  const { offline, automaticLyrics, setOffline, setAutomaticLyrics } = useNetwork();
   const { historyEnabled, setHistory } = useCollections();
+  const {values, save} = useMediaDefaults();
   const { concurrency, setConcurrency } = useTransfers();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,6 +38,12 @@ export function SettingsView() {
   return <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
     <fieldset disabled={busy} className="max-w-2xl space-y-5 text-sm [color-scheme:dark] [&_button:disabled]:text-muted">
       <AppearanceSettings />
+      <section className="space-y-2">
+        <h2 className="font-semibold">Network and lyrics</h2>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={offline} onChange={e => void apply(() => setOffline(e.target.checked))}/>Offline mode</label>
+        <p className="text-xs text-muted">Offline mode pauses queued downloads and blocks new online lookups on this device. Requests already running can finish.</p>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={automaticLyrics} disabled={offline} onChange={e => void apply(() => setAutomaticLyrics(e.target.checked))}/>Automatically look up missing lyrics</label>
+      </section>
       <section>
         <h2 className="mb-2 font-semibold">Music library</h2>
         {folders.length ? <ul className="space-y-2">{folders.map(path =>
@@ -36,7 +57,7 @@ export function SettingsView() {
           <button disabled={isScanning} onClick={() => void apply(() => pickFolder(true))}>{libraryPath ? "Add folder" : "Choose folder"}</button>
           <button disabled={!libraryPath || isScanning} onClick={() => void apply(rescan)}>{isScanning ? "Scanning…" : "Rescan library"}</button>
         </div>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={onlineArt} onChange={e => void apply(() => setOnlineArt(e.target.checked))} />Look up missing artwork online</label>
+        <label className="flex items-center gap-2"><input type="checkbox" disabled={offline} checked={onlineArt} onChange={e => void apply(() => setOnlineArt(e.target.checked))} />Look up missing artwork online</label>
       </section>
       <section>
         <h2 className="mb-2 font-semibold">Listening history</h2>
@@ -44,12 +65,17 @@ export function SettingsView() {
       </section>
       <section>
         <h2 className="mb-2 font-semibold">Downloads</h2>
+        <Choice label="Download format" options={["mp3","m4a"] as const} value={values.format} display={v => v.toUpperCase()} change={format => void apply(() => save({format}))}/>
+        <Choice label="Encoding quality" options={["0","192K","128K"] as const} value={values.quality} display={v => v === "0" ? "Best available" : v.replace("K"," kbps")} change={quality => void apply(() => save({quality}))}/>
         <fieldset className="flex gap-4"><legend className="mb-1 text-muted">Simultaneous downloads</legend>
           {[1, 2, 3].map(count => <label key={count} className="cursor-pointer">
             <input type="radio" name="download-limit" checked={count === concurrency} onChange={() => setConcurrency(count)} className="peer sr-only" />
             <span className="block border-b-2 border-transparent px-2 py-1 font-mono peer-checked:border-crimson peer-checked:text-bright-red peer-focus-visible:outline peer-focus-visible:outline-bright-red">{count}</span>
           </label>)}
         </fieldset>
+      </section>
+      <section><h2 className="mb-2 font-semibold">Playback</h2>
+        <Choice label="Seek bar arrow keys" options={[5,10,30] as const} value={values.seekSeconds} display={v => v + " seconds"} change={seekSeconds => void apply(() => save({seekSeconds}))}/>
       </section>
       <CacheSettings />
       <BackupSettings />

@@ -1,3 +1,4 @@
+import { useMediaDefaults } from "@/stores/mediaDefaults";
 import { useRef, useCallback } from "react";
 import { usePlayerStore } from "@/stores/playerStore";
 
@@ -33,6 +34,7 @@ export function formatDuration(totalSec: number): string {
 export function Scrubber() {
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
+  const step = useMediaDefaults(s => s.values.seekSeconds);
   const seek = usePlayerStore((s) => s.seek);
 
   const barRef = useRef<HTMLDivElement>(null);
@@ -62,17 +64,17 @@ export function Scrubber() {
     switch (e.key) {
       case "ArrowLeft":
       case "ArrowDown":
-        delta = -5;
+        delta = -step;
         break;
       case "ArrowRight":
       case "ArrowUp":
-        delta = 5;
+        delta = step;
         break;
       case "PageDown":
-        delta = -10;
+        delta = -2 * step;
         break;
       case "PageUp":
-        delta = 10;
+        delta = 2 * step;
         break;
       case "Home":
         seek(0);

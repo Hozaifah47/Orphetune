@@ -1,3 +1,4 @@
+import { useNetwork } from "@/stores/networkStore";
 import { useAppearance } from "@/stores/appearanceStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LyricsEditor, type LocalLyrics } from "./LyricsEditor";
@@ -67,6 +68,7 @@ function TrackLyrics({mode}: {mode:Mode}) {
   const error = useLyricsStore((s) => s.error);
   const notFound = useLyricsStore((s) => s.notFound);
   const isLoading = useLyricsStore((s) => s.isLoading);
+  const {offline, automaticLyrics} = useNetwork();
   const loadLyricsForTrack = useLyricsStore((s) => s.loadLyricsForTrack);
 
   const [latin, setLatin] = useState(() => localStorage.getItem("lyrics-script") === "latin");
@@ -110,7 +112,7 @@ function TrackLyrics({mode}: {mode:Mode}) {
     if (currentTrack && ready && !local) {
       void loadLyricsForTrack(currentTrack);
     }
-  }, [currentTrack, loadLyricsForTrack, ready, local]);
+  }, [currentTrack, loadLyricsForTrack, ready, local, offline, automaticLyrics]);
 
   // requestAnimationFrame binary search loop to track active lyric line
   useEffect(() => {
@@ -222,7 +224,7 @@ function TrackLyrics({mode}: {mode:Mode}) {
         {currentTrack && !local && (
           <button
             onClick={() => void loadLyricsForTrack(currentTrack, true)}
-            disabled={isLoading}
+            disabled={isLoading || offline}
             className="flex items-center gap-1.5 text-muted transition-fast hover:text-white disabled:opacity-40"
             aria-label="Refresh lyrics"
             title="Refetch lyrics from LRCLIB"
