@@ -279,10 +279,20 @@ fn video_url(video_id: &str) -> Result<String, String> {
     Ok(format!("https://www.youtube.com/watch?v={video_id}"))
 }
 
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum FilenameStyle {
+    #[default]
+    Title,
+    ArtistTitle,
+}
+
 #[derive(Deserialize)]
 pub struct DownloadEncoding {
     format: String,
     quality: String,
+    #[serde(default)]
+    filename: FilenameStyle,
 }
 
 impl DownloadEncoding {
@@ -494,6 +504,15 @@ pub async fn download_track(
             "--embed-thumbnail",
         ]);
         "%(title).100s [%(id)s].%(ext)s".into()
+    };
+    // yt-dlp sanitizes metadata fields and omits the prefix when both fields are missing.
+    let template = if matches!(
+        encoding.as_ref().map(|e| &e.filename),
+        Some(FilenameStyle::ArtistTitle)
+    ) {
+        format!("%(artist,uploader|).64s%(artist,uploader& - |)s{template}")
+    } else {
+        template
     };
     cmd.current_dir(&dest_path).args([
         "--ignore-config",

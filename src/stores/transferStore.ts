@@ -56,8 +56,8 @@ export const useTransfers = create<Transfers>()(persist((set) => ({
       const ids = new Set(jobs.map(j => j.item.id));
       for (const item of items) {
         if (ids.has(item.id)) continue;
-        const {format, quality} = useMediaDefaults.getState().values;
-        jobs.push({ item, source, encoding: source ? undefined : {format, quality}, state: "queued" });
+        const {format, quality, filename} = useMediaDefaults.getState().values;
+        jobs.push({ item, source, encoding: {format, quality, filename}, state: "queued" });
         ids.add(item.id);
       }
       return { jobs };

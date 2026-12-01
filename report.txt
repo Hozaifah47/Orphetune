@@ -129,3 +129,7 @@ All 39 frontend and nine Rust tests, strict Clippy, TypeScript, Debian packaging
 Phase 12 — Audio output
 Settings > Playback offers device selection when the desktop runtime supports Web Audio output routing. The choice applies to the existing playback graph and stays on this machine. If the saved device is unavailable at startup, playback uses the system default.
 In the packaged Ubuntu build, Settings displayed the system routing message. An isolated desktop test verified settings persistence, offline playback and a 30-second seek. All 41 frontend tests, nine Rust tests including live lyrics, TypeScript and the Debian build passed. Tests simulated selection, failed switching and restoration. Physical output switching on a capable runtime, plus Windows and macOS acceptance, remain open.
+
+Phase 12 — Download filenames
+Settings > Downloads offers title-only or artist-first filenames. Artist-first uses the uploader when artist metadata is missing and uses just the title when both are missing. The source ID stays in both formats. The queue remembers the choice for each new job, including original-format downloads. Existing files keep their names.
+The packaged Ubuntu app downloaded a controlled audio fixture as Fixture Artist - Control [aB1cD2eF3gH].m4a and added that exact path to Downloads. The bundled downloader also passed four offline filename cases covering artist priority, uploader fallback, missing fields and long artist names. All 41 frontend and nine Rust tests, strict Clippy, TypeScript and Debian packaging passed.

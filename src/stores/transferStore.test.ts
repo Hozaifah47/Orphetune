@@ -33,12 +33,12 @@ it("leaves offline transfers queued until connectivity is enabled", async () => 
   const run = vi.spyOn(useSearchStore.getState(), "triggerDownload").mockResolvedValue(undefined);
   const item = {id:"offline", title:"Local queue", uploader:"", duration:0, thumbnail:null};
   const previous = useMediaDefaults.getState().values;
-  useMediaDefaults.setState({values: {...previous, format:"m4a", quality:"128K"}});
+  useMediaDefaults.setState({values: {...previous, format:"m4a", quality:"128K", filename:"artist-title"}});
   useTransfers.getState().enqueue([item]);
   useMediaDefaults.setState({values:previous});
   expect(useTransfers.getState().jobs.find(j => j.item.id===item.id)?.state).toBe("queued");
   expect(run).not.toHaveBeenCalled();
   useNetwork.setState({offline:false});
-  await vi.waitFor(() => expect(run).toHaveBeenCalledWith(item,undefined,{format:"m4a",quality:"128K"}));
+  await vi.waitFor(() => expect(run).toHaveBeenCalledWith(item,undefined,{format:"m4a",quality:"128K",filename:"artist-title"}));
   vi.restoreAllMocks();
 });

@@ -67,6 +67,7 @@ export function SettingsView() {
       <section>
         <h2 className="mb-2 font-semibold">Downloads</h2>
         <Choice label="Download format" options={["mp3","m4a"] as const} value={values.format} display={v => v.toUpperCase()} change={format => void apply(() => save({format}))}/>
+        <Choice label="Download filename" options={["title","artist-title"] as const} value={values.filename} display={v => v === "title" ? "Title" : "Artist – Title"} change={filename => void apply(() => save({filename}))}/>
         <Choice label="Encoding quality" options={["0","192K","128K"] as const} value={values.quality} display={v => v === "0" ? "Best available" : v.replace("K"," kbps")} change={quality => void apply(() => save({quality}))}/>
         <fieldset className="flex gap-4"><legend className="mb-1 text-muted">Simultaneous downloads</legend>
           {[1, 2, 3].map(count => <label key={count} className="cursor-pointer">
