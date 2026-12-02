@@ -55,14 +55,18 @@ pub struct DownloadManager {
 }
 
 impl DownloadManager {
-    pub fn register(&self, id: &str) -> Result<Arc<AtomicBool>, String> {
+    pub fn register<'a>(&'a self, id: &'a str) -> Result<Registration<'a>, String> {
         let flag = Arc::new(AtomicBool::new(false));
         let mut map = self.cancels.lock().unwrap();
         if map.contains_key(id) {
             return Err("Download already active.".into());
         }
         map.insert(id.to_string(), Arc::clone(&flag));
-        Ok(flag)
+        Ok(Registration {
+            manager: self,
+            id,
+            flag,
+        })
     }
 
     pub fn cancel(&self, id: &str) -> bool {
@@ -81,7 +85,8 @@ impl DownloadManager {
     }
 }
 
-struct Registration<'a> {
+pub struct Registration<'a> {
+    pub flag: Arc<AtomicBool>,
     manager: &'a DownloadManager,
     id: &'a str,
 }
@@ -459,11 +464,7 @@ pub async fn download_track(
     let ffmpeg_path = resolve_sidecar_path("ffmpeg")?;
 
     let dm = app.state::<DownloadManager>();
-    let cancel_flag = dm.register(&video_id)?;
-    let _registration = Registration {
-        manager: &dm,
-        id: &video_id,
-    };
+    let registration = dm.register(&video_id)?;
 
     let _ = on_event.send(DownloadEvent::Log {
         level: "FETCH".into(),
@@ -599,7 +600,7 @@ pub async fn download_track(
                 break result.map_err(|e| format!("Failed waiting for yt-dlp: {e}"))?;
             }
             _ = cancellation.tick() => {
-                if cancel_flag.load(Ordering::SeqCst) {
+                if registration.flag.load(Ordering::SeqCst) {
                     #[cfg(unix)]
                     {
                         drop(lifetime_pipe.take());

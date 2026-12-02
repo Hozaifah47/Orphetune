@@ -1,3 +1,5 @@
+import { RemoteTransferStatus } from "./RemoteTransferStatus";
+import { useRemoteTransfer } from "@/stores/remoteTransfer";
 import { useNetwork } from "@/stores/networkStore";
 import { useTransfers } from "@/stores/transferStore";
 import { useSearchStore } from "@/stores";
@@ -6,13 +8,15 @@ export function DownloadsView() {
   const {jobs, concurrency, setConcurrency, moveUp, retry, cancel, dismiss} = useTransfers();
   const offline = useNetwork(s => s.offline);
   const progress = useSearchStore(s => s.downloads);
+  const remoteMessage = useRemoteTransfer(s => s.message);
   const firstQueued = jobs.find(j => j.state === "queued");
   return <section className="overflow-y-auto p-6">
 
     <label className="text-sm">Simultaneous transfers <select className="bg-bg-dark p-1 text-white" value={concurrency}
       onChange={e => setConcurrency(Number(e.target.value))}>{[1,2,3].map(n => <option key={n}>{n}</option>)}</select></label>
     {offline && firstQueued && <p role="status" className="text-sm text-muted">Queued downloads will resume when offline mode is off.</p>}
-    {!jobs.length && <p className="mt-4 text-sm text-muted">Download a track from Search to see its progress here.</p>}
+    <RemoteTransferStatus />
+    { !remoteMessage && !jobs.length && <p className="mt-4 text-sm text-muted">Download a track from Search to see its progress here.</p>}
     {jobs.map(job => {
       const id = job.item.id;
       const live = progress[id];

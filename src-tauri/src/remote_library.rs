@@ -158,6 +158,13 @@ mod tests {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase", tag = "stage")]
+pub enum RemoteProgress {
+    Downloading { percent: Option<u64> },
+    Saving,
+}
+
 #[tauri::command]
 pub async fn save_remote_song(
     app: tauri::AppHandle,
@@ -165,7 +172,7 @@ pub async fn save_remote_song(
     key: String,
     song: RemoteSong,
     directory: String,
-    progress: tauri::ipc::Channel<Option<u64>>,
+    progress: tauri::ipc::Channel<RemoteProgress>,
 ) -> Result<crate::metadata::ScannedTrack, String> {
     use sha2::{Digest, Sha256};
     use std::path::Path;
@@ -183,66 +190,86 @@ pub async fn save_remote_song(
         return Err("Invalid server credentials or song ID.".into());
     }
     let url = endpoint(&server, "download.view")?;
-    let mut response = Client::builder()
-        .redirect(Policy::none())
-        .connect_timeout(Duration::from_secs(12))
-        .read_timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|_| "Could not initialize download.")?
-        .get(url)
-        .query(&[
-            ("apiKey", key.as_str()),
-            ("id", &song.id),
-            ("c", "orphetune"),
-            ("v", "1.16.1"),
-        ])
-        .send()
-        .await
-        .map_err(|_| "Could not reach the music server.")?;
-    if !response.status().is_success() {
-        return Err(format!(
-            "Download failed (HTTP {}).",
-            response.status().as_u16()
-        ));
-    }
-    const LIMIT: u64 = 1024 * 1024 * 1024;
-    let total = response.content_length();
-    if total.is_some_and(|size| size > LIMIT) {
-        return Err("File exceeds 1 GiB.".into());
-    }
-    let stage = tempfile::Builder::new()
-        .prefix(".orphetune-transfer-")
-        .tempdir_in(&root)
-        .map_err(|e| e.to_string())?;
-    let temp = tempfile::Builder::new()
-        .suffix(&format!(".{ext}"))
-        .tempfile_in(stage.path())
-        .map_err(|e| e.to_string())?;
-    let mut output = tokio::fs::File::from_std(temp.reopen().map_err(|e| e.to_string())?);
-    let mut digest = Sha256::new();
-    let mut written = 0;
-    let mut last = None;
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "Server download interrupted.")?
-    {
-        written += chunk.len() as u64;
-        if written > LIMIT {
+    use tauri::Manager;
+    let manager = app.state::<crate::sidecar::DownloadManager>();
+    let transfer_id = format!("server:{}", progress.id());
+    let registration = manager.register(&transfer_id)?;
+    let _ = progress.send(RemoteProgress::Downloading { percent: None });
+    let cancelled = async {
+        while !registration.flag.load(std::sync::atomic::Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    let receive = async {
+        let mut response = Client::builder()
+            .redirect(Policy::none())
+            .connect_timeout(Duration::from_secs(12))
+            .read_timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|_| "Could not initialize download.")?
+            .get(url)
+            .query(&[
+                ("apiKey", key.as_str()),
+                ("id", &song.id),
+                ("c", "orphetune"),
+                ("v", "1.16.1"),
+            ])
+            .send()
+            .await
+            .map_err(|_| "Could not reach the music server.")?;
+        if !response.status().is_success() {
+            return Err(format!(
+                "Download failed (HTTP {}).",
+                response.status().as_u16()
+            ));
+        }
+        const LIMIT: u64 = 1024 * 1024 * 1024;
+        let total = response.content_length();
+        if total.is_some_and(|size| size > LIMIT) {
             return Err("File exceeds 1 GiB.".into());
         }
-        output.write_all(&chunk).await.map_err(|e| e.to_string())?;
-        digest.update(&chunk);
-        let percent = total
-            .filter(|&n| n > 0)
-            .map(|n| (100 * written / n).min(100));
-        if percent != last {
-            let _ = progress.send(percent);
-            last = percent;
+        let stage = tempfile::Builder::new()
+            .prefix(".orphetune-transfer-")
+            .tempdir_in(&root)
+            .map_err(|e| e.to_string())?;
+        let temp = tempfile::Builder::new()
+            .suffix(&format!(".{ext}"))
+            .tempfile_in(stage.path())
+            .map_err(|e| e.to_string())?;
+        let mut output = tokio::fs::File::from_std(temp.reopen().map_err(|e| e.to_string())?);
+        let mut digest = Sha256::new();
+        let mut written = 0;
+        let mut last = None;
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| "Server download interrupted.")?
+        {
+            written += chunk.len() as u64;
+            if written > LIMIT {
+                return Err("File exceeds 1 GiB.".into());
+            }
+            output.write_all(&chunk).await.map_err(|e| e.to_string())?;
+            digest.update(&chunk);
+            let percent = total
+                .filter(|&n| n > 0)
+                .map(|n| (100 * written / n).min(100));
+            if percent != last {
+                let _ = progress.send(RemoteProgress::Downloading { percent });
+                last = percent;
+            }
         }
-    }
-    output.flush().await.map_err(|e| e.to_string())?;
-    drop(output);
+        output.flush().await.map_err(|e| e.to_string())?;
+        drop(output);
+        Ok::<_, String>((stage, temp, digest))
+    };
+    let (_stage, temp, digest) = tokio::select! {
+        biased;
+        () = cancelled => return Err("Download cancelled.".into()),
+        result = receive => result?,
+    };
+    drop(registration);
+    let _ = progress.send(RemoteProgress::Saving);
     let title: String = song
         .title
         .chars()
