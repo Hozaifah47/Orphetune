@@ -1,6 +1,7 @@
 mod artwork_cache;
 mod backup;
 pub mod commands;
+mod duplicates;
 mod library_access;
 #[cfg(target_os = "linux")]
 mod linux_audio;
@@ -169,6 +170,7 @@ pub fn run() {
             commands::fetch_lyrics,
             metadata::replay_gain,
             commands::export_eq_preset,
+            duplicates::find_duplicate_files,
             artwork_cache::artwork_cache_usage,
             artwork_cache::clear_artwork_cache,
             backup::export_backup,

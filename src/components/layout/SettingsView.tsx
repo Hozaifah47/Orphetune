@@ -1,3 +1,4 @@
+import { DuplicateFiles } from "./DuplicateFiles";
 import { DiagnosticsSettings } from "./DiagnosticsSettings";
 import { AudioOutputSetting } from "./AudioOutputSetting";
 import { useMediaDefaults } from "@/stores/mediaDefaults";
@@ -61,6 +62,7 @@ export function SettingsView() {
         </div>
         <label className="flex items-center gap-2"><input type="checkbox" checked={scanOnStartup} onChange={e => void apply(() => setScanOnStartup(e.target.checked))} />Rescan music folders on startup</label>
         <label className="flex items-center gap-2"><input type="checkbox" disabled={offline} checked={onlineArt} onChange={e => void apply(() => setOnlineArt(e.target.checked))} />Look up missing artwork online</label>
+        <DuplicateFiles />
       </section>
       <section>
         <h2 className="mb-2 font-semibold">Listening history</h2>

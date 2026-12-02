@@ -141,3 +141,7 @@ A disposable Ubuntu installation indexed two folders, discovered a new track in 
 Phase 12 — Local diagnostics
 Settings > Application diagnostics checks the installed app, running SQLite connection, bundled yt-dlp and FFmpeg, and the playback engine on demand. A running audio context reports its actual state and sample rate. Each dependency reports its own result. The player HUD still exposes recent log events.
 An isolated packaged Ubuntu build displayed all five results offline. Removing FFmpeg from the test installation reported the missing binary while yt-dlp remained available. Restoring FFmpeg and repeating the check recovered the version. All 41 frontend and nine Rust tests, strict Clippy, TypeScript and Debian packaging passed. Windows and macOS runtime checks remain open.
+
+Phase 12 — Duplicate file review
+Settings > Music library > Find duplicate files compares indexed paths in authorized folders. Matching file sizes narrow the candidates before streaming SHA-256 checks. The report lists each matching path and counts unavailable files. The check is read-only and identifies exact copies, including their tags.
+The packaged Ubuntu app grouped identical WAV files from two folders, excluded a same-size file with different samples, and reported a missing file on a repeat check. All three catalog rows survived. All 41 frontend tests, ten Rust tests, strict Clippy, TypeScript and Debian packaging passed. Windows and macOS verification remains open.
