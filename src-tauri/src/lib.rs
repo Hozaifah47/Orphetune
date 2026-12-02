@@ -177,6 +177,7 @@ pub fn run() {
             backup::export_backup,
             backup::restore_backup,
             remote_library::search_remote_library,
+            remote_library::save_remote_song,
             playlist_files::import_playlist,
             playlist_files::export_playlist,
             lyrics::export_lyrics,

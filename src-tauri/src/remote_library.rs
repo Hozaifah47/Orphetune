@@ -4,6 +4,8 @@ use std::time::Duration;
 
 #[derive(Deserialize, Serialize)]
 pub struct RemoteSong {
+    id: String,
+    suffix: Option<String>,
     title: String,
     artist: Option<String>,
     album: Option<String>,
@@ -34,7 +36,7 @@ struct Songs {
     song: Vec<RemoteSong>,
 }
 
-fn endpoint(server: &str) -> Result<Url, String> {
+fn endpoint(server: &str, method: &str) -> Result<Url, String> {
     let mut url = Url::parse(server.trim()).map_err(|_| "Enter a complete server URL.")?;
     let loopback = url
         .host_str()
@@ -55,12 +57,12 @@ fn endpoint(server: &str) -> Result<Url, String> {
     url.path_segments_mut()
         .map_err(|_| "Invalid server address.")?
         .pop_if_empty()
-        .extend(["rest", "search3.view"]);
+        .extend(["rest", method]);
     Ok(url)
 }
 
 async fn search(server: &str, key: &str, query: &str) -> Result<Vec<RemoteSong>, String> {
-    let url = endpoint(server)?;
+    let url = endpoint(server, "search3.view")?;
     if key.trim().is_empty() || key.len() > 2048 || query.trim().is_empty() || query.len() > 512 {
         return Err("Enter an API key and a search of up to 512 bytes.".into());
     }
@@ -139,17 +141,162 @@ mod tests {
     #[test]
     fn preserves_server_subpath_and_restricts_credential_transport() {
         assert_eq!(
-            endpoint("https://music.example/base/").unwrap().as_str(),
+            endpoint("https://music.example/base/", "search3.view")
+                .unwrap()
+                .as_str(),
             "https://music.example/base/rest/search3.view"
         );
-        assert!(endpoint("http://[::1]:4040").is_ok());
+        assert!(endpoint("http://[::1]:4040", "search3.view").is_ok());
         for invalid in [
             "http://music.example",
             "https://user:pass@music.example",
             "https://music.example?apiKey=old",
             "https://music.example/#fragment",
         ] {
-            assert!(endpoint(invalid).is_err());
+            assert!(endpoint(invalid, "search3.view").is_err());
         }
     }
+}
+
+#[tauri::command]
+pub async fn save_remote_song(
+    app: tauri::AppHandle,
+    server: String,
+    key: String,
+    song: RemoteSong,
+    directory: String,
+    progress: tauri::ipc::Channel<Option<u64>>,
+) -> Result<crate::metadata::ScannedTrack, String> {
+    use sha2::{Digest, Sha256};
+    use std::path::Path;
+    use tokio::io::AsyncWriteExt;
+
+    crate::require_online(&app).await?;
+    let root = crate::library_access::authorize(&app, Path::new(&directory), true)?;
+    let ext = song.suffix.as_deref().unwrap_or("").to_ascii_lowercase();
+    if !ext.bytes().all(|b| b.is_ascii_alphanumeric())
+        || !crate::scanner::is_audio(Path::new(&format!("song.{ext}")))
+    {
+        return Err("The original file format is unsupported.".into());
+    }
+    if key.trim().is_empty() || key.len() > 2048 || song.id.is_empty() || song.id.len() > 1024 {
+        return Err("Invalid server credentials or song ID.".into());
+    }
+    let url = endpoint(&server, "download.view")?;
+    let mut response = Client::builder()
+        .redirect(Policy::none())
+        .connect_timeout(Duration::from_secs(12))
+        .read_timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|_| "Could not initialize download.")?
+        .get(url)
+        .query(&[
+            ("apiKey", key.as_str()),
+            ("id", &song.id),
+            ("c", "orphetune"),
+            ("v", "1.16.1"),
+        ])
+        .send()
+        .await
+        .map_err(|_| "Could not reach the music server.")?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "Download failed (HTTP {}).",
+            response.status().as_u16()
+        ));
+    }
+    const LIMIT: u64 = 1024 * 1024 * 1024;
+    let total = response.content_length();
+    if total.is_some_and(|size| size > LIMIT) {
+        return Err("File exceeds 1 GiB.".into());
+    }
+    let stage = tempfile::Builder::new()
+        .prefix(".orphetune-transfer-")
+        .tempdir_in(&root)
+        .map_err(|e| e.to_string())?;
+    let temp = tempfile::Builder::new()
+        .suffix(&format!(".{ext}"))
+        .tempfile_in(stage.path())
+        .map_err(|e| e.to_string())?;
+    let mut output = tokio::fs::File::from_std(temp.reopen().map_err(|e| e.to_string())?);
+    let mut digest = Sha256::new();
+    let mut written = 0;
+    let mut last = None;
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "Server download interrupted.")?
+    {
+        written += chunk.len() as u64;
+        if written > LIMIT {
+            return Err("File exceeds 1 GiB.".into());
+        }
+        output.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        digest.update(&chunk);
+        let percent = total
+            .filter(|&n| n > 0)
+            .map(|n| (100 * written / n).min(100));
+        if percent != last {
+            let _ = progress.send(percent);
+            last = percent;
+        }
+    }
+    output.flush().await.map_err(|e| e.to_string())?;
+    drop(output);
+    let title: String = song
+        .title
+        .chars()
+        .take(48)
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let hash = format!("{:x}", digest.finalize());
+    let dest = root.join(format!(
+        "Server - {} [{}].{}",
+        title.trim(),
+        &hash[..20],
+        ext
+    ));
+    let verify_app = app.clone();
+    let dest = tokio::task::spawn_blocking(move || -> Result<_, String> {
+        // Validate the temporary audio before publishing it to the library.
+        lofty::probe::Probe::open(temp.path())
+            .and_then(|probe| probe.read())
+            .map_err(|_| "Server returned invalid audio or denied the download.")?;
+        if let Err(error) = temp.persist_noclobber(&dest) {
+            if error.error.kind() != std::io::ErrorKind::AlreadyExists {
+                return Err(error.error.to_string());
+            }
+            let authorized = crate::library_access::authorize(&verify_app, &dest, false)?;
+            let mut existing = std::fs::File::open(authorized).map_err(|e| e.to_string())?;
+            let mut check = Sha256::new();
+            std::io::copy(&mut existing, &mut check).map_err(|e| e.to_string())?;
+            if format!("{:x}", check.finalize()) != hash {
+                return Err("A different file already uses this name.".into());
+            }
+        }
+        Ok(dest)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let mut track = crate::commands::scan_file(app, dest.to_string_lossy().into_owned()).await?;
+    if track.title == dest.file_stem().unwrap_or_default().to_string_lossy() {
+        track.title = song.title;
+    }
+    if track.artist == "Unknown Artist" {
+        if let Some(artist) = song.artist {
+            track.artist = artist;
+        }
+    }
+    if track.album == "Unknown Album" {
+        if let Some(album) = song.album {
+            track.album = album;
+        }
+    }
+    Ok(track)
 }
