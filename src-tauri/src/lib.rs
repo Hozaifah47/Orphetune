@@ -8,6 +8,7 @@ mod linux_audio;
 pub mod lyrics;
 pub mod metadata;
 mod playlist_files;
+mod remote_library;
 pub mod scanner;
 pub mod sidecar;
 
@@ -175,6 +176,7 @@ pub fn run() {
             artwork_cache::clear_artwork_cache,
             backup::export_backup,
             backup::restore_backup,
+            remote_library::search_remote_library,
             playlist_files::import_playlist,
             playlist_files::export_playlist,
             lyrics::export_lyrics,

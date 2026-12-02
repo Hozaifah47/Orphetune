@@ -1,3 +1,4 @@
+import { RemoteLibrarySettings } from "./RemoteLibrarySettings";
 import { DuplicateFiles } from "./DuplicateFiles";
 import { DiagnosticsSettings } from "./DiagnosticsSettings";
 import { AudioOutputSetting } from "./AudioOutputSetting";
@@ -86,6 +87,7 @@ export function SettingsView() {
       </section>
       <CacheSettings />
       <BackupSettings />
+      {offline ? <p className="text-sm text-muted">Self-hosted library search is unavailable in offline mode.</p> : <RemoteLibrarySettings />}
       <DiagnosticsSettings />
       {error && <p role="alert" className="text-bright-red">{error}</p>}
     </fieldset>
