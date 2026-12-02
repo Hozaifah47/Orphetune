@@ -33,8 +33,47 @@ fn encode(paths: &[String]) -> Result<String, String> {
     Ok(text)
 }
 
+fn portable_paths(paths: &[String], roots: &[PathBuf]) -> Result<Vec<String>, String> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let root = roots
+        .iter()
+        .filter(|root| paths.iter().all(|path| Path::new(path).starts_with(root)))
+        .max_by_key(|root| root.components().count())
+        .ok_or("Portable export needs all tracks under one authorized music folder.")?;
+    paths
+        .iter()
+        .map(|path| {
+            let relative = Path::new(path)
+                .strip_prefix(root)
+                .map_err(|e| e.to_string())?;
+            let parts: Vec<_> = relative
+                .components()
+                .map(|part| match part {
+                    Component::Normal(name) => name.to_str().ok_or("Filename must be UTF-8."),
+                    _ => Err("Invalid relative track path."),
+                })
+                .collect::<Result<_, _>>()?;
+            Ok(format!("./{}", parts.join("/")))
+        })
+        .collect()
+}
+
 #[tauri::command]
-pub async fn export_playlist(app: AppHandle, paths: Vec<String>) -> Result<bool, String> {
+pub async fn export_playlist(
+    app: AppHandle,
+    paths: Vec<String>,
+    portable: Option<bool>,
+) -> Result<bool, String> {
+    let paths = if portable.unwrap_or(false) {
+        portable_paths(
+            &paths,
+            &crate::library_access::library_folders(app.clone()).await,
+        )?
+    } else {
+        paths
+    };
     let text = encode(&paths)?;
     let Some(file) = app
         .dialog()
@@ -203,6 +242,33 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(relative.imported, 2);
+        let portable = portable_paths(&paths, std::slice::from_ref(&dir)).unwrap();
+        assert_eq!(portable, ["./second.flac", "./first.mp3"]);
+        assert!(portable_paths(&paths, &[dir.join("other")]).is_err());
+        let destination = std::env::temp_dir().join("second-device").join("Music");
+        for (id, name) in [(3, "first.mp3"), (4, "second.flac")] {
+            sqlx::query("INSERT INTO tracks VALUES (?,?)")
+                .bind(id)
+                .bind(destination.join(name).to_str().unwrap())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let relocated = import_text(
+            &pool,
+            &destination.join("shared.m3u8"),
+            &encode(&portable).unwrap(),
+        )
+        .await
+        .unwrap();
+        let relocated_ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT track_id FROM playlist_tracks WHERE playlist_id=? ORDER BY position",
+        )
+        .bind(relocated.id.unwrap())
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(relocated_ids, [4, 3]);
         assert!(encode(&["bad\nname".into()]).is_err());
     }
 }

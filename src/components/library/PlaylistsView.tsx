@@ -31,7 +31,7 @@ export function PlaylistsView() {
   const [notice, setNotice] = useState("");
   const [missing, setMissing] = useState<string[]>([]);
 
-  async function transfer(action: "import" | "export") {
+  async function transfer(action: "import" | "export" | "portable") {
     setBusy(true);
     setNotice("");
     setMissing([]);
@@ -47,8 +47,10 @@ export function PlaylistsView() {
         setMissing(result.missing);
       } else if (selectedPlaylistId !== null) {
         const list = definition ? selectedPlaylistTracks : await getPlaylistTracks(selectedPlaylistId);
-        const saved = await invoke<boolean>("export_playlist", { paths: list.map(track => track.path) });
-        if (saved) setNotice("Playlist exported.");
+        const saved = await invoke<boolean>("export_playlist", { paths: list.map(track => track.path), portable: action === "portable" });
+        if (saved) setNotice(action === "portable"
+          ? "Portable playlist exported. Put the M3U8 in the matching music folder on the other device before importing."
+          : "Playlist exported.");
       }
     } catch (error) {
       setNotice(String(error));
@@ -79,7 +81,7 @@ export function PlaylistsView() {
 
     return (
       <div className="flex flex-1 flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => void selectPlaylist(null)}
@@ -94,6 +96,7 @@ export function PlaylistsView() {
           </div>
 
           <button disabled={busy} className="text-sm text-muted hover:text-bright-red" onClick={() => void transfer("export")}>Export M3U8</button>
+          <button disabled={busy} className="text-sm text-muted hover:text-bright-red" onClick={() => void transfer("portable")}>Export portable M3U8</button>
           {selectedPlaylistTracks.length > 0 && (
             <button
               onClick={() => {
