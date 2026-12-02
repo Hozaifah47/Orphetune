@@ -21,7 +21,7 @@ function Choice<T extends string | number>({label, options, value, display, chan
 }
 
 export function SettingsView() {
-  const { libraryPath, folders, changeFolder, pickFolder, rescan, isScanning, onlineArt, setOnlineArt } = useLibraryStore();
+  const { libraryPath, folders, changeFolder, pickFolder, rescan, isScanning, onlineArt, setOnlineArt, scanOnStartup, setScanOnStartup } = useLibraryStore();
   const { offline, automaticLyrics, setOffline, setAutomaticLyrics } = useNetwork();
   const { historyEnabled, setHistory } = useCollections();
   const {values, save} = useMediaDefaults();
@@ -58,6 +58,7 @@ export function SettingsView() {
           <button disabled={isScanning} onClick={() => void apply(() => pickFolder(true))}>{libraryPath ? "Add folder" : "Choose folder"}</button>
           <button disabled={!libraryPath || isScanning} onClick={() => void apply(rescan)}>{isScanning ? "Scanning…" : "Rescan library"}</button>
         </div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={scanOnStartup} onChange={e => void apply(() => setScanOnStartup(e.target.checked))} />Rescan music folders on startup</label>
         <label className="flex items-center gap-2"><input type="checkbox" disabled={offline} checked={onlineArt} onChange={e => void apply(() => setOnlineArt(e.target.checked))} />Look up missing artwork online</label>
       </section>
       <section>

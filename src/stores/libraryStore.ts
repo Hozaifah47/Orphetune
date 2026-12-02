@@ -35,6 +35,8 @@ interface LibraryState {
   folders: string[];
   changeFolder: (path: string, remove: boolean) => Promise<void>;
   initialized: boolean;
+  scanOnStartup: boolean;
+  setScanOnStartup: (enabled: boolean) => Promise<void>;
   onlineArt: boolean;
   setOnlineArt: (enabled: boolean) => Promise<void>;
 
@@ -82,6 +84,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   libraryPath: null,
   folders: [],
   initialized: false,
+  scanOnStartup: false,
+  setScanOnStartup: async enabled => {
+    await setSetting("scan_on_startup", String(enabled));
+    set({ scanOnStartup: enabled });
+  },
   onlineArt: false,
   setOnlineArt: async (enabled) => {
     await setSetting("online_art", String(enabled));
@@ -93,14 +100,23 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     if (get().initialized) return;
     const folders = await invoke<string[]>("library_folders");
     const path = folders[0] ?? null;
-    const tracks = await getAllTracks();
+    const [tracks, art, scan] = await Promise.all([
+      getAllTracks(), getSetting("online_art"), getSetting("scan_on_startup"),
+    ]);
+    if (get().initialized) return;
+    const scanOnStartup = scan === "true";
     set({
       libraryPath: path, folders,
       tracks,
       albums: groupAlbums(tracks),
-      onlineArt: await getSetting("online_art") === "true",
+      onlineArt: art === "true",
+      scanOnStartup,
       initialized: true,
     });
+    if (scanOnStartup && folders.length) {
+      await get().startScan(folders);
+      return;
+    }
     const prior = await getSetting("scanned_folders");
     const scanned = new Set<string | null>(prior ? JSON.parse(prior) : [await getSetting("library_path")]);
     const pending = folders.filter(dir => !scanned.has(dir));

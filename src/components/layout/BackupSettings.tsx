@@ -38,7 +38,8 @@ export function BackupSettings() {
           localStorage.setItem("lyrics-script", result.preferences.latin ? "latin" : "original");
           usePlayerStore.setState({ initialized: false });
           await usePlayerStore.getState().initSettings();
-          useLibraryStore.setState({ onlineArt: await getSetting("online_art") === "true" });
+          const [art, scan] = await Promise.all([getSetting("online_art"), getSetting("scan_on_startup")]);
+          useLibraryStore.setState({ onlineArt: art === "true", scanOnStartup: scan === "true" });
         }
         if (selection.metadata) await useLibraryStore.getState().loadTracks();
         await Promise.all([useCollections.getState().load(), usePlaylistStore.getState().loadPlaylists()]);

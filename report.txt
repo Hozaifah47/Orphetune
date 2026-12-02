@@ -133,3 +133,7 @@ In the packaged Ubuntu build, Settings displayed the system routing message. An 
 Phase 12 — Download filenames
 Settings > Downloads offers title-only or artist-first filenames. Artist-first uses the uploader when artist metadata is missing and uses just the title when both are missing. The source ID stays in both formats. The queue remembers the choice for each new job, including original-format downloads. Existing files keep their names.
 The packaged Ubuntu app downloaded a controlled audio fixture as Fixture Artist - Control [aB1cD2eF3gH].m4a and added that exact path to Downloads. The bundled downloader also passed four offline filename cases covering artist priority, uploader fallback, missing fields and long artist names. All 41 frontend and nine Rust tests, strict Clippy, TypeScript and Debian packaging passed.
+
+Phase 12 — Startup library rescans
+Settings > Music library can rescan authorized music folders when Orphetune starts. The preference defaults to off and is included in settings backups. Adding a folder still indexes it immediately. Manual rescans remain available.
+A disposable Ubuntu installation indexed two folders, discovered a new track in each after restart with the setting enabled, and retained both original track IDs. With the setting disabled, another new track appeared only after a manual rescan. All 41 frontend and nine Rust tests, strict Clippy, TypeScript and Debian packaging passed. Windows and macOS runtime checks remain open.
