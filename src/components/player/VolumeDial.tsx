@@ -1,3 +1,4 @@
+import ouroboros from "../../../src-tauri/icons/128x128.png";
 import { useCallback, useRef, useState } from "react";
 import { usePlayerStore } from "@/stores/playerStore";
 
@@ -8,44 +9,31 @@ export function VolumeDial() {
   const dialRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Calculate volume from pointer position relative to dial center
-  const calculateVolumeFromEvent = useCallback((e: MouseEvent | TouchEvent | PointerEvent) => {
-    if (!dialRef.current) return;
-    const rect = dialRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
+  const previousAngle = useRef<number | null>(null);
 
-    const clientX = "touches" in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
-    const clientY = "touches" in e ? e.touches[0]?.clientY ?? 0 : e.clientY;
+  const calculateVolumeFromEvent = useCallback((e: PointerEvent) => {
+    const rect = dialRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const dx = e.clientX - rect.left - rect.width / 2;
+    const dy = e.clientY - rect.top - rect.height / 2;
+    if (Math.hypot(dx, dy) < 5) return;
 
-    const dx = clientX - centerX;
-    const dy = clientY - centerY;
-
-    // Angle in degrees where North (straight up) is 0°
-    const angle = Math.atan2(dx, -dy) * (180 / Math.PI);
-
-    // Map sweep from -135° (vol 0) through 0° (vol 0.5) to +135° (vol 1.0)
-    // Dead zone is between -135° and +135° through the bottom (from 135 to 180 and -180 to -135)
-    let newVol: number;
-    if (angle >= -135 && angle <= 135) {
-      newVol = (angle + 135) / 270;
-    } else if (angle > 135) {
-      newVol = 1.0;
-    } else {
-      newVol = 0.0;
-    }
-
-    setVolume(Math.max(0, Math.min(1, newVol)));
+    const angle = Math.atan2(dx, -dy) * 180 / Math.PI;
+    const previous = previousAngle.current;
+    // Unwrap the angle at the bottom seam so a drag stays at its endpoint.
+    const continuous = previous === null ? angle : angle + 360 * Math.round((previous - angle) / 360);
+    previousAngle.current = continuous;
+    setVolume(Math.max(0, Math.min(1, (continuous + 135) / 270)));
   }, [setVolume]);
 
-  const handlePointerDown = (e: React.PointerEvent) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
+    previousAngle.current = null;
     setIsDragging(true);
     calculateVolumeFromEvent(e.nativeEvent);
-
     e.currentTarget.setPointerCapture(e.pointerId);
-    (e.currentTarget as HTMLElement).focus();
-
+    e.currentTarget.focus();
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -111,34 +99,14 @@ export function VolumeDial() {
         }`}
         title={`Volume: ${volPercent}%`}
       >
-        <svg
-          viewBox="0 0 48 48"
-          className="h-full w-full"
-          aria-hidden="true"
-        >
-          <path
-            fill="currentColor"
-            d="M29 6 C18 1 5 10 4 23 C3 36 13 45 25 44
-               C37 44 46 33 44 21 C43 14 39 9 33 7
-               L36 11 C42 17 42 29 36 35 C29 43 17 40 12 34
-               C5 25 9 14 18 11 C21 10 24 10 26 11
-               L30 14 L36 12 L39 8 L33 9 L38 6 L32 4 Z"
-          />
-          <circle cx="31" cy="8" r="1.1" fill="#080202" />
-          <path
-            d="M15.5 32.5 A12 12 0 1 1 32.5 32.5"
-            fill="none"
-            stroke="#8A5A5A"
-            strokeWidth="2"
-          />
-          <path
-            d="M15.5 32.5 A12 12 0 1 1 32.5 32.5"
-            fill="none"
-            stroke="#FF3333"
-            strokeWidth="2"
-            pathLength="100"
-            strokeDasharray={`${volPercent} 100`}
-          />
+        <img src={ouroboros} alt="" draggable={false} className="pointer-events-none absolute h-10 w-10" />
+        <svg viewBox="0 0 48 48" className="relative h-full w-full" aria-hidden="true">
+          <path d="M9.15 38.85 A21 21 0 1 1 38.85 38.85" fill="none" stroke="#704343" strokeWidth="2" />
+          <path d="M9.15 38.85 A21 21 0 1 1 38.85 38.85" fill="none" stroke="#FF3333"
+            strokeWidth="2" pathLength="100" strokeDasharray={`${volPercent} 100`} />
+          <g transform={`rotate(${volume * 270 - 135} 24 24)`}>
+            <path d="M24 1v5" stroke="currentColor" strokeWidth="2.5" />
+          </g>
         </svg>
       </div>
 

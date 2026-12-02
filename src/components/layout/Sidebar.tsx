@@ -1,3 +1,5 @@
+import wordmark from "@/assets/orphetune-wordmark.png";
+import brandIcon from "../../../src-tauri/icons/32x32.png";
 import { useAppearance } from "@/stores/appearanceStore";
 import { useEffect, useRef, useState } from "react";
 import { History, House, ListEnd, Mic2, Plus, Settings } from "lucide-react";
@@ -59,7 +61,10 @@ export function Sidebar() {
   const [edit, setEdit] = useState<Edit | null>(null);
   useEffect(() => { void loadPlaylists(); }, [loadPlaylists]);
   return <aside className={`flex min-h-0 shrink-0 flex-col border-r border-non-text/20 py-5 ${narrow ? "w-36" : "w-40 lg:w-48"}`}>
-    <div className="mb-7 px-5 text-lg font-semibold tracking-wide">Orphetune</div>
+    <div className="mb-7 flex items-center gap-1 px-2">
+      <img src={brandIcon} alt="" width={28} height={28} className="shrink-0" />
+      <img src={wordmark} alt="Orphetune" width={528} height={115} className="h-auto min-w-0 flex-1" />
+    </div>
     <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
       {primary.map(([route,label,Icon]) => {
         const active = currentView === route || (route === "home" && (["songs","library","artists","liked"].includes(currentView) || (currentView === "playlists" && selectedPlaylistId === null)));
