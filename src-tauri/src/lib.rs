@@ -161,6 +161,7 @@ pub fn run() {
             commands::scan_file,
             commands::fetch_cover_art,
             commands::get_ytdlp_version,
+            commands::get_ffmpeg_version,
             commands::search_web_tracks,
             sidecar::source_formats,
             commands::download_track,

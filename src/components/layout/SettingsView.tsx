@@ -1,3 +1,4 @@
+import { DiagnosticsSettings } from "./DiagnosticsSettings";
 import { AudioOutputSetting } from "./AudioOutputSetting";
 import { useMediaDefaults } from "@/stores/mediaDefaults";
 import { useNetwork } from "@/stores/networkStore";
@@ -83,6 +84,7 @@ export function SettingsView() {
       </section>
       <CacheSettings />
       <BackupSettings />
+      <DiagnosticsSettings />
       {error && <p role="alert" className="text-bright-red">{error}</p>}
     </fieldset>
   </div>;

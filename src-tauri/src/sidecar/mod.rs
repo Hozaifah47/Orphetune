@@ -105,21 +105,24 @@ fn resolve_sidecar_path(name: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// Get yt-dlp version string
-pub async fn get_ytdlp_version(_app: &tauri::AppHandle) -> Result<String, String> {
-    let ytdlp_path = resolve_sidecar_path("yt-dlp")?;
-    let output = Command::new(&ytdlp_path)
-        .arg("--version")
-        .output()
+pub async fn sidecar_version(name: &str, flag: &str) -> Result<String, String> {
+    let path = resolve_sidecar_path(name)?;
+    let mut command = Command::new(path);
+    command.arg(flag).kill_on_drop(true);
+    let output = tokio::time::timeout(std::time::Duration::from_secs(10), command.output())
         .await
-        .map_err(|e| format!("Failed to execute yt-dlp: {}", e))?;
-
-    if output.status.success() {
-        let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        Ok(version)
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+        .map_err(|_| format!("{name} version check timed out"))?
+        .map_err(|e| format!("Failed to execute {name}: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("{name} version check failed ({})", output.status));
     }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .next()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{name} returned no version"))
 }
 
 /// Search web tracks using yt-dlp --dump-json --flat-playlist

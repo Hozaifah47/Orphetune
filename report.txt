@@ -137,3 +137,7 @@ The packaged Ubuntu app downloaded a controlled audio fixture as Fixture Artist 
 Phase 12 — Startup library rescans
 Settings > Music library can rescan authorized music folders when Orphetune starts. The preference defaults to off and is included in settings backups. Adding a folder still indexes it immediately. Manual rescans remain available.
 A disposable Ubuntu installation indexed two folders, discovered a new track in each after restart with the setting enabled, and retained both original track IDs. With the setting disabled, another new track appeared only after a manual rescan. All 41 frontend and nine Rust tests, strict Clippy, TypeScript and Debian packaging passed. Windows and macOS runtime checks remain open.
+
+Phase 12 — Local diagnostics
+Settings > Application diagnostics checks the installed app, running SQLite connection, bundled yt-dlp and FFmpeg, and the playback engine on demand. A running audio context reports its actual state and sample rate. Each dependency reports its own result. The player HUD still exposes recent log events.
+An isolated packaged Ubuntu build displayed all five results offline. Removing FFmpeg from the test installation reported the missing binary while yt-dlp remained available. Restoring FFmpeg and repeating the check recovered the version. All 41 frontend and nine Rust tests, strict Clippy, TypeScript and Debian packaging passed. Windows and macOS runtime checks remain open.

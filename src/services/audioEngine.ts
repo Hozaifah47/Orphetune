@@ -101,6 +101,11 @@ class AudioEngine {
     if (callbacks.onEnded) this.onEndedCallback = callbacks.onEnded;
   }
 
+  public contextStatus(): string {
+    const ctx = this.audioCtx;
+    return ctx ? `Web Audio · ${ctx.state} · ${ctx.sampleRate} Hz` : "Web Audio · idle";
+  }
+
   public getAudioElement(): HTMLAudioElement | null {
     return this.audio;
   }

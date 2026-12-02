@@ -425,8 +425,13 @@ fn urlencoding_encode(s: &str) -> String {
 }
 
 #[tauri::command]
-pub async fn get_ytdlp_version(app: tauri::AppHandle) -> Result<String, String> {
-    crate::sidecar::get_ytdlp_version(&app).await
+pub async fn get_ytdlp_version() -> Result<String, String> {
+    crate::sidecar::sidecar_version("yt-dlp", "--version").await
+}
+
+#[tauri::command]
+pub async fn get_ffmpeg_version() -> Result<String, String> {
+    crate::sidecar::sidecar_version("ffmpeg", "-version").await
 }
 
 #[tauri::command]
