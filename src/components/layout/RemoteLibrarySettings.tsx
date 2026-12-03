@@ -4,7 +4,8 @@ import { useRemoteTransfer, saveAndPlay, type Song } from "@/stores/remoteTransf
 import { useAppStore } from "@/stores/appStore";
 import { RemoteTransferStatus } from "../search/RemoteTransferStatus";
 
-interface Playlist { id: string; name: string }
+interface Playlist { id: string; name: string; owner?: string | null }
+interface PlaylistContents { name: string; owner: string | null; entry: Song[] }
 
 export function RemoteLibrarySettings() {
   const [server, setServer] = useState("");
@@ -21,6 +22,27 @@ export function RemoteLibrarySettings() {
   const input = "block w-full border border-non-text/50 bg-bg-light p-2 font-mono text-white focus-visible:outline-bright-red";
 
   const transferring = useRemoteTransfer(s => s.active);
+  async function loadPlaylist(list: Playlist) {
+    const {name, owner, entry} = await invoke<PlaylistContents>("open_remote_playlist", {server, key, id:list.id});
+    const updated = {id:list.id, name, owner};
+    setSelected(updated);
+    setPlaylists(previous => previous?.map(item => item.id === list.id ? updated : item) ?? null);
+    setSongs(entry);
+  }
+
+  async function refreshPlaylist() {
+    if (!selected || busy || transferring) return;
+    setBusy(true);
+    setAdding(null);
+    setNotice("");
+    setError("");
+    try {
+      await loadPlaylist(selected);
+      setNotice("Playlist refreshed.");
+    } catch (reason) { setError(String(reason)); }
+    finally { setBusy(false); }
+  }
+
   async function browse(action: "search" | "list" | Playlist) {
     if (busy || transferring) return;
     setBusy(true);
@@ -38,9 +60,7 @@ export function RemoteLibrarySettings() {
         setPlaylists(null);
         setSongs(await invoke<Song[]>("search_remote_library", {...auth, query}));
       } else {
-        const entries = await invoke<Song[]>("open_remote_playlist", {...auth, id:action.id});
-        setSelected(action);
-        setSongs(entries);
+        await loadPlaylist(action);
       }
     } catch (reason) { setError(String(reason)); }
     finally { setBusy(false); }
@@ -66,8 +86,8 @@ export function RemoteLibrarySettings() {
       await invoke("append_remote_song", {server, key, playlistId:target.id, songId:adding.song.id});
       setNotice(`Added ${adding.song.title} to ${target.name}.`);
       if (target.id === selected?.id) {
-        try { setSongs(await invoke<Song[]>("open_remote_playlist", {server, key, id:target.id})); }
-        catch { setError("Playlist saved. Reopen it to refresh the track list."); }
+        try { await loadPlaylist(target); }
+        catch { setError("Playlist saved. Refresh to see the updated track list."); }
       }
     } catch (reason) { setError(String(reason) + " Check the server playlist before retrying."); }
     finally { setAdding(null); setBusy(false); }
@@ -101,7 +121,11 @@ export function RemoteLibrarySettings() {
       {playlists.length === 0 && <p role="status">No server playlists</p>}
       {playlists.map(list => <button key={list.id} disabled={busy || transferring} onClick={() => void browse(list)} className="block w-full break-words py-1 text-left text-bright-red">{list.name}</button>)}
     </div>}
-    {selected && <div className="mt-2"><button type="button" disabled={busy} onClick={() => {setSongs(null); setSelected(null); setAdding(null); setNotice("");}} className="text-xs text-bright-red">Back to server playlists</button><h3>{selected.name}</h3></div>}
+    {selected && <div className="mt-2"><button type="button" disabled={busy} onClick={() => {setSongs(null); setSelected(null); setAdding(null); setNotice("");}} className="text-xs text-bright-red">Back to server playlists</button>
+      <button type="button" disabled={busy || transferring} onClick={() => void refreshPlaylist()} className="ml-4 text-xs text-bright-red">Refresh playlist</button>
+      <h3>{selected.name}</h3>
+      {selected.owner && <p className="text-xs text-muted">Owner: {selected.owner}</p>}
+    </div>}
     {songs && <><p role="status" className="py-1 text-xs text-muted">{!selected && songs.length === 50 ? "Showing the first 50 songs" : songs.length ? `${songs.length} ${songs.length === 1 ? "song" : "songs"}` : selected ? "Empty playlist" : "No matching songs"}</p>
       <ul className="max-h-64 overflow-y-auto">{songs.slice(0,limit).map((song, index) => <li key={index + ":" + song.id} className="py-1">{song.title}
         {song.suffix && /^(mp3|m4a|flac|ogg|opus|aiff?|wav)$/i.test(song.suffix) && <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`Save and play ${song.title}`} onClick={() => void saveAndPlay(server, key, song)}>Save and play</button>}

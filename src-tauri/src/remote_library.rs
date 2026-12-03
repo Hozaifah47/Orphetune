@@ -50,8 +50,10 @@ struct PlaylistList {
     playlist: Vec<PlaylistSummary>,
 }
 
-#[derive(Deserialize)]
-struct PlaylistEntries {
+#[derive(Deserialize, Serialize)]
+pub struct PlaylistEntries {
+    name: String,
+    owner: Option<String>,
     #[serde(default)]
     entry: Vec<RemoteSong>,
 }
@@ -192,16 +194,15 @@ pub async fn open_remote_playlist(
     server: String,
     key: String,
     id: String,
-) -> Result<Vec<RemoteSong>, String> {
+) -> Result<PlaylistEntries, String> {
     crate::require_online(&app).await?;
     if id.is_empty() || id.len() > 1024 {
         return Err("Invalid playlist ID.".into());
     }
     let result = catalog_request(&server, &key, "getPlaylist.view", &[("id", &id)]).await?;
-    Ok(result
+    result
         .playlist
-        .ok_or("Music server omitted the playlist.")?
-        .entry)
+        .ok_or_else(|| "Music server omitted the playlist.".into())
 }
 
 #[tauri::command]
