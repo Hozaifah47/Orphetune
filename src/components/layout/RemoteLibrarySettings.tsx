@@ -1,4 +1,5 @@
 import { formatDuration } from "../player/Scrubber";
+import { playServerStream, usePlayerStore } from "@/stores/playerStore";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useRemoteTransfer, saveAndPlay, type Song } from "@/stores/remoteTransfer";
@@ -24,6 +25,46 @@ export function RemoteLibrarySettings() {
   const input = "block w-full border border-non-text/50 bg-bg-light p-2 font-mono text-white focus-visible:outline-bright-red";
 
   const transferring = useRemoteTransfer(s => s.active);
+  const source = useRemoteTransfer(s => s.source);
+  const playingPath = usePlayerStore(s => s.currentTrack?.path);
+  async function sendPosition() {
+    const player = usePlayerStore.getState();
+    if (busy || !source || source.server !== server.trim() || source.path !== player.currentTrack?.path) return;
+    const positionMs = Math.round(player.currentTime * 1000);
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await invoke("send_remote_position", {server, key, songId:source.songId, positionMs});
+      setNotice("Sent playback position " + formatDuration(positionMs / 1000) + " to the server.");
+    } catch (reason) { setError(String(reason)); }
+    finally { setBusy(false); }
+  }
+  async function stream(song: Song) {
+    if (busy || transferring) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const url = await invoke<string>("open_remote_stream", {server, key, id:song.id});
+      const path = await playServerStream(url, song, resumeMs === null ? undefined : resumeMs / 1000);
+      useRemoteTransfer.setState({source:{server:server.trim(), songId:song.id, path}});
+    } catch (reason) { setError(String(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function controlJukebox(action: "status" | "start" | "stop" | "add", song?:Song) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const status = await invoke<{playing:boolean; position:number | null}>("jukebox", {server, key, action, id:song?.id});
+      setNotice((song ? "Queued " + song.title + ". " : "") + (status.playing ? "Server jukebox playing" : "Server jukebox stopped") +
+        (status.position == null ? "." : " · " + formatDuration(status.position)));
+    } catch (reason) { setError(String(reason)); }
+    finally { setBusy(false); }
+  }
+
   async function loadPlaylist(list: Playlist) {
     const {name, owner, entry} = await invoke<PlaylistContents>("open_remote_playlist", {server, key, id:list.id});
     const updated = {id:list.id, name, owner};
@@ -115,8 +156,16 @@ export function RemoteLibrarySettings() {
         <button className="text-bright-red" type="submit">Search music server</button>
         <button type="button" disabled={!server.trim() || !key.trim()} onClick={() => void browse("list")} className="ml-4 text-bright-red">Browse server playlists</button>
         <button type="button" disabled={!server.trim() || !key.trim()} onClick={() => void browse("handoff")} className="ml-4 text-bright-red">Check server playback position</button>
+        {source && source.server === server.trim() && source.path === playingPath && key.trim() &&
+          <button type="button" onClick={() => void sendPosition()} className="ml-4 text-bright-red">Set server queue to this song and position</button>}
       </fieldset>
     </form>
+    {server.trim() && key.trim() && <fieldset disabled={busy || transferring} className="my-2 flex gap-4 text-xs text-bright-red">
+      <legend className="text-muted">Server jukebox</legend>
+      <button onClick={() => void controlJukebox("status")}>Check jukebox</button>
+      <button onClick={() => void controlJukebox("start")}>Start jukebox</button>
+      <button onClick={() => void controlJukebox("stop")}>Stop jukebox</button>
+    </fieldset>}
     <RemoteTransferStatus />
     {transferring && <button type="button" className="text-xs text-bright-red" onClick={() => useAppStore.getState().setView("downloads")}>Open download activity</button>}
     {error && <p role="alert" className="text-bright-red">{error}</p>}
@@ -140,6 +189,8 @@ export function RemoteLibrarySettings() {
     </div>}
     {songs && <><p role="status" className="py-1 text-xs text-muted">{!selected && songs.length === 50 ? "Showing the first 50 songs" : songs.length ? `${songs.length} ${songs.length === 1 ? "song" : "songs"}` : selected ? "Empty playlist" : "No matching songs"}</p>
       <ul className="max-h-64 overflow-y-auto">{songs.slice(0,limit).map((song, index) => <li key={index + ":" + song.id} className="py-1">{song.title}
+        <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" onClick={() => void stream(song)} aria-label={`Stream ${song.title}`}>Stream</button>
+        <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" onClick={() => void controlJukebox("add", song)} aria-label={`Queue ${song.title} on server jukebox`}>Queue on jukebox</button>
         {song.suffix && /^(mp3|m4a|flac|ogg|opus|aiff?|wav)$/i.test(song.suffix) && <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`${resumeMs === null ? "Save and play" : "Save and resume"} ${song.title}`} onClick={() => void saveAndPlay(server, key, song, resumeMs === null ? undefined : resumeMs / 1000)}>{resumeMs === null ? "Save and play" : "Save and resume"}</button>}
         <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`Add ${song.title} to server playlist`} onClick={() => void chooseDestination(song)}>Add to server playlist</button>
         <span className="block text-xs text-muted">{[song.artist,song.album].filter(Boolean).join(" · ")}</span></li>)}</ul>

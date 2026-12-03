@@ -9,6 +9,7 @@ pub mod lyrics;
 pub mod metadata;
 mod playlist_files;
 mod remote_library;
+mod remote_stream;
 pub mod scanner;
 pub mod sidecar;
 
@@ -136,7 +137,7 @@ fn get_migrations() -> Vec<Migration> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().manage(remote_stream::StreamSession::default());
     #[cfg(target_os = "linux")]
     let builder = builder.manage(linux_audio::LinuxAudio::default());
     builder
@@ -178,7 +179,11 @@ pub fn run() {
             backup::restore_backup,
             remote_library::list_remote_playlists,
             remote_library::open_remote_playlist,
+            remote_stream::open_remote_stream,
+            remote_stream::close_remote_stream,
+            remote_library::jukebox,
             remote_library::remote_handoff,
+            remote_library::send_remote_position,
             remote_library::append_remote_song,
             remote_library::search_remote_library,
             remote_library::save_remote_song,

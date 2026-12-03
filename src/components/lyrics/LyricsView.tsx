@@ -19,6 +19,7 @@ type Mode = "page" | "compact" | "side";
 
 export function LyricsView({mode="page"}: {mode?: Mode}) {
   const currentTrack = usePlayerStore((s) => s.currentTrack);
+  if (currentTrack && currentTrack.id < 0) return <p className="p-4 text-muted">Save this server song to Downloads to use lyrics.</p>;
   return <TrackLyrics mode={mode} key={currentTrack?.id ?? "empty"} />;
 }
 

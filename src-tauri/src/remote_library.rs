@@ -7,6 +7,7 @@ pub struct RemoteSong {
     id: String,
     suffix: Option<String>,
     title: String,
+    duration: Option<u32>,
     artist: Option<String>,
     album: Option<String>,
 }
@@ -24,6 +25,8 @@ struct Response {
     results: Option<Songs>,
     #[serde(rename = "playQueue")]
     play_queue: Option<PlayQueue>,
+    #[serde(rename = "jukeboxStatus")]
+    jukebox: Option<JukeboxStatus>,
     playlists: Option<PlaylistList>,
     playlist: Option<PlaylistEntries>,
     error: Option<ServerError>,
@@ -99,7 +102,65 @@ pub async fn remote_handoff(
         }))
 }
 
-fn endpoint(server: &str, method: &str) -> Result<Url, String> {
+#[tauri::command]
+pub async fn send_remote_position(
+    app: tauri::AppHandle,
+    server: String,
+    key: String,
+    song_id: String,
+    position_ms: u64,
+) -> Result<(), String> {
+    crate::require_online(&app).await?;
+    if song_id.is_empty() || song_id.len() > 1024 {
+        return Err("Invalid server song ID.".into());
+    }
+    let current = catalog_request(&server, &key, "getPlayQueue.view", &[]).await?;
+    let entries = current.play_queue.map(|q| q.entry).unwrap_or_default();
+    let position = position_ms.to_string();
+    let mut params: Vec<_> = entries
+        .iter()
+        .map(|song| ("id", song.id.as_str()))
+        .collect();
+    if !params.iter().any(|(_, id)| *id == song_id) {
+        params.push(("id", &song_id));
+    }
+    params.extend([
+        ("current", song_id.as_str()),
+        ("position", position.as_str()),
+    ]);
+    crate::require_online(&app).await?;
+    catalog_request(&server, &key, "savePlayQueue.view", &params).await?;
+    Ok(())
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct JukeboxStatus {
+    playing: bool,
+    position: Option<u64>,
+}
+
+#[tauri::command]
+pub async fn jukebox(
+    app: tauri::AppHandle,
+    server: String,
+    key: String,
+    action: String,
+    id: Option<String>,
+) -> Result<JukeboxStatus, String> {
+    crate::require_online(&app).await?;
+    let mut params = vec![("action", action.as_str())];
+    match (action.as_str(), id.as_deref()) {
+        ("add", Some(song)) if !song.is_empty() && song.len() <= 1024 => params.push(("id", song)),
+        ("status" | "start" | "stop", None) => (),
+        _ => return Err("Invalid jukebox command.".into()),
+    }
+    catalog_request(&server, &key, "jukeboxControl.view", &params)
+        .await?
+        .jukebox
+        .ok_or_else(|| "Server jukebox status unavailable.".into())
+}
+
+pub(crate) fn endpoint(server: &str, method: &str) -> Result<Url, String> {
     let mut url = Url::parse(server.trim()).map_err(|_| "Enter a complete server URL.")?;
     let loopback = url
         .host_str()

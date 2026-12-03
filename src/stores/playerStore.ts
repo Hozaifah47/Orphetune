@@ -121,12 +121,25 @@ async function loadGainTags() {
   const revision = ++gainRequest;
   const { currentTrack, eq } = usePlayerStore.getState();
   audioEngine.setGainTags(null);
-  if (!currentTrack || eq.normalization === "off") return;
+  if (!currentTrack || currentTrack.id < 0 || eq.normalization === "off") return;
   const tags = await invoke<GainTags>("replay_gain", {path:currentTrack.path}).catch(() => null);
   if (revision === gainRequest && usePlayerStore.getState().currentTrack === currentTrack) audioEngine.setGainTags(tags);
 }
 
 let playbackRequest = 0;
+let streamId = 0;
+let activeStream: { path: string; url: string } | null = null;
+
+export async function playServerStream(url: string, song: {title:string; artist:string | null; album:string | null; duration?:number; suffix:string | null}, position?:number) {
+  const id = --streamId;
+  const track: TrackRow = {id, path:"server-stream:" + id, mtime:0, size:0, title:song.title,
+    artist:song.artist ?? "", album:song.album ?? "", track_no:null, duration_ms:(song.duration ?? 0) * 1000,
+    format:song.suffix ?? "", cover_path:null};
+  activeStream = {path:track.path, url};
+  await usePlayerStore.getState().playTrack(track, [track], false, position);
+  return track.path;
+}
+
 let loadedTrack: TrackRow | null = null;
 const failedPaths = new Set<string>();
 
@@ -265,10 +278,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     try {
       updateMediaSession(track);
-      const url = await invoke<string | null>("playback_url", { path: track.path });
+      if (track.id >= 0 && activeStream) {
+        activeStream = null;
+        await invoke("close_remote_stream");
+      }
+      if (track.id < 0 && (activeStream?.path !== track.path || useNetwork.getState().offline)) throw new Error("Reconnect to the server to stream this song.");
+      const url = track.id < 0 ? activeStream!.url : await invoke<string | null>("playback_url", { path: track.path });
       if (request !== playbackRequest) return;
       const key = "intro_" + track.id;
-      const marker = await Promise.resolve(getSetting(key)).catch(() => null);
+      const marker = track.id < 0 ? null : await Promise.resolve(getSetting(key)).catch(() => null);
       let saved = Number(marker);
       const videoId = track.path.match(/\[([A-Za-z0-9_-]{11})\]\.(?:mp3|m4a)$/i)?.[1];
       if (!useNetwork.getState().offline && marker == null && videoId && request === playbackRequest) {
@@ -285,7 +303,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       await audioEngine.loadAndPlay(url ?? convertFileSrc(track.path), start);
       if (request !== playbackRequest) return;
       loadedTrack = get().currentTrack;
-      void useCollections.getState().played(track.id);
+      if (track.id >= 0) void useCollections.getState().played(track.id);
       failedPaths.clear();
       set({ isPlaying: true });
     } catch (e) {
@@ -550,3 +568,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
   },
 }));
+
+useNetwork.subscribe((state, previous) => {
+  if (state.offline && !previous.offline && activeStream) {
+    activeStream = null;
+    void usePlayerStore.getState().setQueue([]);
+    void invoke("close_remote_stream");
+  }
+});

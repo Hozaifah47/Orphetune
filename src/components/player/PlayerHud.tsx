@@ -79,13 +79,13 @@ export function PlayerHud() {
           <p className="truncate font-sans text-xs text-muted">
             {currentTrack?.artist ?? "—"}
           </p>
-          {currentTrack && (
+          {currentTrack && currentTrack.id >= 0 && (
             <button className="self-start text-xs text-muted hover:text-white" title="At the end of the ad, click to save the playback start for this song."
               onClick={() => markIntro(introEnd ? 0 : usePlayerStore.getState().currentTime)}>
               {introEnd ? `Reset intro skip (${Math.round(introEnd)}s)` : "Skip intro to here"}
             </button>
           )}
-          {currentTrack && (
+          {currentTrack && currentTrack.id >= 0 && (
             <button onClick={() => setView("lyrics")} className="self-start text-xs text-muted underline hover:text-white">
               Lyrics
             </button>
@@ -161,7 +161,7 @@ export function PlayerHud() {
 
       {/* Right: EQ Button + Volume Dial + Terminal Log */}
       <div className="flex w-40 lg:w-56 xl:w-72 shrink-0 items-center justify-end gap-3">
-        {currentTrack && <button aria-label={liked ? "Unlike current song" : "Like current song"} aria-pressed={liked}
+        {currentTrack && currentTrack.id >= 0 && <button aria-label={liked ? "Unlike current song" : "Like current song"} aria-pressed={liked}
           onClick={() => void useCollections.getState().setLiked([currentTrack.id], !liked)} className="p-1 text-muted hover:text-white">
           <Heart size={16} fill={liked ? "currentColor" : "none"} /></button>}
         {/* EQ Modal Trigger */}

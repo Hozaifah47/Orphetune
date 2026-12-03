@@ -6,9 +6,9 @@ import { useLibraryStore } from "./libraryStore";
 import { usePlayerStore } from "./playerStore";
 import { usePlaylistStore } from "./playlistStore";
 
-export interface Song { id: string; suffix: string | null; title: string; artist: string | null; album: string | null }
-interface Transfer { active: boolean; message: string; cancelId: string | null }
-export const useRemoteTransfer = create<Transfer>(() => ({active:false, message:"", cancelId:null}));
+export interface Song { id: string; duration?: number; suffix: string | null; title: string; artist: string | null; album: string | null }
+interface Transfer { active: boolean; message: string; cancelId: string | null; source: { server: string; songId: string; path: string } | null }
+export const useRemoteTransfer = create<Transfer>(() => ({active:false, message:"", cancelId:null, source:null}));
 function setTransfer(message: string) { useRemoteTransfer.setState({message}); }
 
 export async function saveAndPlay(server: string, key: string, song: Song, startSeconds?: number) {
@@ -38,7 +38,7 @@ export async function saveAndPlay(server: string, key: string, song: Song, start
     await Promise.all([useLibraryStore.getState().loadTracks(), usePlaylistStore.getState().loadPlaylists()]);
     const saved = useLibraryStore.getState().tracks.find(t => t.path === track.path);
     if (!saved) throw new Error("Track saved. Rescan the library to play it.");
-    setTransfer("Saved to Downloads");
+    useRemoteTransfer.setState({message:"Saved to Downloads", source:{server:server.trim(), songId:song.id, path:saved.path}});
     const player = usePlayerStore.getState();
     if (player.currentTrack?.id === previousPlayer.currentTrack?.id && player.isPlaying === previousPlayer.isPlaying) {
       await player.playTrack(saved, [saved], false, startSeconds);
