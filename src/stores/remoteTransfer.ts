@@ -11,7 +11,7 @@ interface Transfer { active: boolean; message: string; cancelId: string | null }
 export const useRemoteTransfer = create<Transfer>(() => ({active:false, message:"", cancelId:null}));
 function setTransfer(message: string) { useRemoteTransfer.setState({message}); }
 
-export async function saveAndPlay(server: string, key: string, song: Song) {
+export async function saveAndPlay(server: string, key: string, song: Song, startSeconds?: number) {
   if (useRemoteTransfer.getState().active) return;
   useRemoteTransfer.setState({active:true, cancelId:null});
   const previousPlayer = usePlayerStore.getState();
@@ -41,7 +41,7 @@ export async function saveAndPlay(server: string, key: string, song: Song) {
     setTransfer("Saved to Downloads");
     const player = usePlayerStore.getState();
     if (player.currentTrack?.id === previousPlayer.currentTrack?.id && player.isPlaying === previousPlayer.isPlaying) {
-      await player.playTrack(saved, [saved]);
+      await player.playTrack(saved, [saved], false, startSeconds);
     }
   } catch (reason) { setTransfer(String(reason)); }
   finally { receiving = false; useRemoteTransfer.setState({active:false, cancelId:null}); }

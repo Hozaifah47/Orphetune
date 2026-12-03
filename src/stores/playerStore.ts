@@ -28,7 +28,7 @@ interface PlayerState {
   initialized: boolean;
 
   initSettings: () => Promise<void>;
-  playTrack: (track: TrackRow, newQueue?: TrackRow[], ordered?: boolean) => Promise<void>;
+  playTrack: (track: TrackRow, newQueue?: TrackRow[], ordered?: boolean, startSeconds?: number) => Promise<void>;
   refreshMetadata: (tracks: TrackRow[]) => void;
   enqueue: (track: TrackRow) => void;
   enqueueMany: (tracks: TrackRow[]) => void;
@@ -229,7 +229,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
   },
 
-  playTrack: async (track: TrackRow, newQueue?: TrackRow[], ordered = false) => {
+  playTrack: async (track: TrackRow, newQueue?: TrackRow[], ordered = false, startSeconds?: number) => {
     const request = ++playbackRequest;
     loadedTrack = null;
     audioEngine.pause();
@@ -280,7 +280,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set({ introEnd });
       await loadGainTags();
       if (request !== playbackRequest) return;
-      await audioEngine.loadAndPlay(url ?? convertFileSrc(track.path), introEnd);
+      const start = startSeconds !== undefined && Number.isFinite(startSeconds)
+        ? Math.max(0, Math.min(startSeconds, track.duration_ms / 1000)) : introEnd;
+      await audioEngine.loadAndPlay(url ?? convertFileSrc(track.path), start);
       if (request !== playbackRequest) return;
       loadedTrack = get().currentTrack;
       void useCollections.getState().played(track.id);

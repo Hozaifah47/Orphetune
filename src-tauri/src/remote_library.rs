@@ -22,6 +22,8 @@ struct Response {
     status: String,
     #[serde(rename = "searchResult3")]
     results: Option<Songs>,
+    #[serde(rename = "playQueue")]
+    play_queue: Option<PlayQueue>,
     playlists: Option<PlaylistList>,
     playlist: Option<PlaylistEntries>,
     error: Option<ServerError>,
@@ -56,6 +58,45 @@ pub struct PlaylistEntries {
     owner: Option<String>,
     #[serde(default)]
     entry: Vec<RemoteSong>,
+}
+
+#[derive(Deserialize)]
+struct PlayQueue {
+    current: Option<String>,
+    #[serde(default)]
+    position: u64,
+    #[serde(default)]
+    entry: Vec<RemoteSong>,
+}
+
+#[derive(Serialize)]
+pub struct Handoff {
+    song: RemoteSong,
+    position_ms: u64,
+}
+
+#[tauri::command]
+pub async fn remote_handoff(
+    app: tauri::AppHandle,
+    server: String,
+    key: String,
+) -> Result<Option<Handoff>, String> {
+    crate::require_online(&app).await?;
+    let response = catalog_request(&server, &key, "getPlayQueue.view", &[]).await?;
+    let Some(queue) = response.play_queue else {
+        return Ok(None);
+    };
+    let Some(id) = queue.current else {
+        return Ok(None);
+    };
+    Ok(queue
+        .entry
+        .into_iter()
+        .find(|song| song.id == id)
+        .map(|song| Handoff {
+            song,
+            position_ms: queue.position,
+        }))
 }
 
 fn endpoint(server: &str, method: &str) -> Result<Url, String> {

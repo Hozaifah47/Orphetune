@@ -1,3 +1,4 @@
+import { formatDuration } from "../player/Scrubber";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useRemoteTransfer, saveAndPlay, type Song } from "@/stores/remoteTransfer";
@@ -13,6 +14,7 @@ export function RemoteLibrarySettings() {
   const [query, setQuery] = useState("");
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
+  const [resumeMs, setResumeMs] = useState<number | null>(null);
   const [selected, setSelected] = useState<Playlist | null>(null);
   const [adding, setAdding] = useState<{song: Song; targets: Playlist[]} | null>(null);
   const [notice, setNotice] = useState("");
@@ -43,18 +45,27 @@ export function RemoteLibrarySettings() {
     finally { setBusy(false); }
   }
 
-  async function browse(action: "search" | "list" | Playlist) {
+  async function browse(action: "search" | "list" | "handoff" | Playlist) {
     if (busy || transferring) return;
     setBusy(true);
     setError("");
     setSongs(null);
     setSelected(null);
     setLimit(50);
+    setResumeMs(null);
     setAdding(null);
     setNotice("");
     try {
       const auth = { server, key };
-      if (action === "list") {
+      if (action === "handoff") {
+        setPlaylists(null);
+        const handoff = await invoke<{song: Song; position_ms: number} | null>("remote_handoff", auth);
+        if (handoff) {
+          setSongs([handoff.song]);
+          setResumeMs(handoff.position_ms);
+          setNotice("Server playback position: " + formatDuration(handoff.position_ms / 1000));
+        } else { setNotice("No current song in the server queue."); }
+      } else if (action === "list") {
         setPlaylists(await invoke<Playlist[]>("list_remote_playlists", auth));
       } else if (action === "search") {
         setPlaylists(null);
@@ -103,6 +114,7 @@ export function RemoteLibrarySettings() {
         <label className="block">Song search<input required maxLength={512} value={query} onChange={e => setQuery(e.target.value)} className={input}/></label>
         <button className="text-bright-red" type="submit">Search music server</button>
         <button type="button" disabled={!server.trim() || !key.trim()} onClick={() => void browse("list")} className="ml-4 text-bright-red">Browse server playlists</button>
+        <button type="button" disabled={!server.trim() || !key.trim()} onClick={() => void browse("handoff")} className="ml-4 text-bright-red">Check server playback position</button>
       </fieldset>
     </form>
     <RemoteTransferStatus />
@@ -128,7 +140,7 @@ export function RemoteLibrarySettings() {
     </div>}
     {songs && <><p role="status" className="py-1 text-xs text-muted">{!selected && songs.length === 50 ? "Showing the first 50 songs" : songs.length ? `${songs.length} ${songs.length === 1 ? "song" : "songs"}` : selected ? "Empty playlist" : "No matching songs"}</p>
       <ul className="max-h-64 overflow-y-auto">{songs.slice(0,limit).map((song, index) => <li key={index + ":" + song.id} className="py-1">{song.title}
-        {song.suffix && /^(mp3|m4a|flac|ogg|opus|aiff?|wav)$/i.test(song.suffix) && <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`Save and play ${song.title}`} onClick={() => void saveAndPlay(server, key, song)}>Save and play</button>}
+        {song.suffix && /^(mp3|m4a|flac|ogg|opus|aiff?|wav)$/i.test(song.suffix) && <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`${resumeMs === null ? "Save and play" : "Save and resume"} ${song.title}`} onClick={() => void saveAndPlay(server, key, song, resumeMs === null ? undefined : resumeMs / 1000)}>{resumeMs === null ? "Save and play" : "Save and resume"}</button>}
         <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`Add ${song.title} to server playlist`} onClick={() => void chooseDestination(song)}>Add to server playlist</button>
         <span className="block text-xs text-muted">{[song.artist,song.album].filter(Boolean).join(" · ")}</span></li>)}</ul>
       {songs.length > limit && <button className="text-bright-red" onClick={() => setLimit(n => n + 50)}>Show more tracks</button>}</>}
