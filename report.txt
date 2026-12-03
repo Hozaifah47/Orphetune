@@ -169,3 +169,7 @@ Applied both supplied brand assets. The ouroboros is used for packaged icons, th
 Phase 13 — Browse server playlists
 Settings > Self-hosted music library > Browse server playlists lists the playlists visible to the supplied API key. Opening one preserves server track order and exposes Save and play for supported originals. Empty playlists report their state. The browser displays 50 tracks at a time and shares the authenticated catalog request and offline checks with song search.
 The packaged Ubuntu app browsed populated and empty playlists on Navidrome 0.65.0, preserved a two-track order and played a selected FLAC. SQLite confirmed that the selected track appeared in Downloads. All 41 frontend and 11 Rust tests, strict Clippy, TypeScript and Debian packaging passed. Server playlist edits, synchronization, remote control and direct streaming remain open.
+
+Phase 13 — Add songs to server playlists
+Self-hosted search results and playlist tracks offer Add to server playlist. Choosing a destination requests a single append using the current server account. The native offline check applies to writes, and the server controls write permission.
+On Navidrome 0.65.0 a packaged Ubuntu test cancelled the picker, checked the original two entries, appended a third song, and independently verified the three IDs in order through the server API and the reopened desktop playlist. All 41 frontend and 11 Rust tests, strict Clippy, TypeScript and Debian packaging passed. Multi-user editing, synchronization, remote control and direct streaming remain open.

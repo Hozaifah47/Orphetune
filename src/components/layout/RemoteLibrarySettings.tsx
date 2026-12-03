@@ -13,6 +13,8 @@ export function RemoteLibrarySettings() {
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
   const [selected, setSelected] = useState<Playlist | null>(null);
+  const [adding, setAdding] = useState<{song: Song; targets: Playlist[]} | null>(null);
+  const [notice, setNotice] = useState("");
   const [limit, setLimit] = useState(50);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,6 +28,8 @@ export function RemoteLibrarySettings() {
     setSongs(null);
     setSelected(null);
     setLimit(50);
+    setAdding(null);
+    setNotice("");
     try {
       const auth = { server, key };
       if (action === "list") {
@@ -42,10 +46,37 @@ export function RemoteLibrarySettings() {
     finally { setBusy(false); }
   }
 
+  async function chooseDestination(song: Song) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setAdding(null);
+    try {
+      const targets = await invoke<Playlist[]>("list_remote_playlists", {server, key});
+      setAdding({song, targets});
+    } catch (reason) { setError(String(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function append(target: Playlist) {
+    if (!adding || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await invoke("append_remote_song", {server, key, playlistId:target.id, songId:adding.song.id});
+      setNotice(`Added ${adding.song.title} to ${target.name}.`);
+      if (target.id === selected?.id) {
+        try { setSongs(await invoke<Song[]>("open_remote_playlist", {server, key, id:target.id})); }
+        catch { setError("Playlist saved. Reopen it to refresh the track list."); }
+      }
+    } catch (reason) { setError(String(reason) + " Check the server playlist before retrying."); }
+    finally { setAdding(null); setBusy(false); }
+  }
+
   return <details>
     <summary className="cursor-pointer font-semibold">Self-hosted music library</summary>
     <p className="my-2 text-xs text-muted">Search songs on an OpenSubsonic server with API key authentication. Your key is kept only while these settings are open.</p>
-    <form onSubmit={event => {event.preventDefault(); void browse("search");}} onChange={() => {setSongs(null); setSelected(null); setPlaylists(null); setError("");}}>
+    <form onSubmit={event => {event.preventDefault(); void browse("search");}} onChange={() => {setSongs(null); setSelected(null); setPlaylists(null); setAdding(null); setNotice(""); setError("");}}>
       <fieldset disabled={busy || transferring} className="space-y-2">
         <label className="block">Server URL<input type="url" required value={server} onChange={e => setServer(e.target.value)} className={input}/></label>
         <label className="block">Server API key<input type="password" autoComplete="off" required value={key} onChange={e => setKey(e.target.value)} className={input}/></label>
@@ -57,15 +88,24 @@ export function RemoteLibrarySettings() {
     <RemoteTransferStatus />
     {transferring && <button type="button" className="text-xs text-bright-red" onClick={() => useAppStore.getState().setView("downloads")}>Open download activity</button>}
     {error && <p role="alert" className="text-bright-red">{error}</p>}
+    {notice && <p role="status" className="text-xs text-muted">{notice}</p>}
+    {adding && <fieldset disabled={busy} className="my-2 space-y-1">
+      <legend>Choose a server playlist for {adding.song.title}</legend>
+      {adding.targets.length === 0 && <p className="text-xs text-muted">No server playlists available.</p>}
+      <div className="max-h-48 overflow-auto">{adding.targets.map(target =>
+        <button key={target.id} type="button" onClick={() => void append(target)} className="block py-1 text-left text-bright-red">Add to {target.name}</button>)}</div>
+      <button type="button" onClick={() => setAdding(null)} className="text-muted">Cancel</button>
+    </fieldset>}
     {busy && <p role="status" className="text-xs text-muted">Loading from server…</p>}
     {playlists && !selected && <div className="max-h-64 overflow-y-auto">
       {playlists.length === 0 && <p role="status">No server playlists</p>}
       {playlists.map(list => <button key={list.id} disabled={busy || transferring} onClick={() => void browse(list)} className="block w-full break-words py-1 text-left text-bright-red">{list.name}</button>)}
     </div>}
-    {selected && <div className="mt-2"><button type="button" onClick={() => {setSongs(null); setSelected(null);}} className="text-xs text-bright-red">Back to server playlists</button><h3>{selected.name}</h3></div>}
+    {selected && <div className="mt-2"><button type="button" disabled={busy} onClick={() => {setSongs(null); setSelected(null); setAdding(null); setNotice("");}} className="text-xs text-bright-red">Back to server playlists</button><h3>{selected.name}</h3></div>}
     {songs && <><p role="status" className="py-1 text-xs text-muted">{!selected && songs.length === 50 ? "Showing the first 50 songs" : songs.length ? `${songs.length} ${songs.length === 1 ? "song" : "songs"}` : selected ? "Empty playlist" : "No matching songs"}</p>
       <ul className="max-h-64 overflow-y-auto">{songs.slice(0,limit).map((song, index) => <li key={index + ":" + song.id} className="py-1">{song.title}
         {song.suffix && /^(mp3|m4a|flac|ogg|opus|aiff?|wav)$/i.test(song.suffix) && <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`Save and play ${song.title}`} onClick={() => void saveAndPlay(server, key, song)}>Save and play</button>}
+        <button type="button" disabled={busy || transferring} className="ml-3 text-xs text-bright-red" aria-label={`Add ${song.title} to server playlist`} onClick={() => void chooseDestination(song)}>Add to server playlist</button>
         <span className="block text-xs text-muted">{[song.artist,song.album].filter(Boolean).join(" · ")}</span></li>)}</ul>
       {songs.length > limit && <button className="text-bright-red" onClick={() => setLimit(n => n + 50)}>Show more tracks</button>}</>}
   </details>;

@@ -133,6 +133,7 @@ async fn catalog_request(
             Some(40..=44) => {
                 "Authentication failed. Check your key and the server’s API key support.".into()
             }
+            Some(50) => "This account does not have permission for that action.".into(),
             Some(code) => format!("Music server error {code}."),
             None => "Music server rejected the request.".into(),
         });
@@ -201,6 +202,31 @@ pub async fn open_remote_playlist(
         .playlist
         .ok_or("Music server omitted the playlist.")?
         .entry)
+}
+
+#[tauri::command]
+pub async fn append_remote_song(
+    app: tauri::AppHandle,
+    server: String,
+    key: String,
+    playlist_id: String,
+    song_id: String,
+) -> Result<(), String> {
+    crate::require_online(&app).await?;
+    if [&playlist_id, &song_id]
+        .iter()
+        .any(|id| id.is_empty() || id.len() > 1024)
+    {
+        return Err("Invalid playlist or song ID.".into());
+    }
+    catalog_request(
+        &server,
+        &key,
+        "updatePlaylist.view",
+        &[("playlistId", &playlist_id), ("songIdToAdd", &song_id)],
+    )
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]
