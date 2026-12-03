@@ -22,6 +22,8 @@ struct Response {
     status: String,
     #[serde(rename = "searchResult3")]
     results: Option<Songs>,
+    playlists: Option<PlaylistList>,
+    playlist: Option<PlaylistEntries>,
     error: Option<ServerError>,
 }
 
@@ -34,6 +36,24 @@ struct ServerError {
 struct Songs {
     #[serde(default)]
     song: Vec<RemoteSong>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct PlaylistSummary {
+    id: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct PlaylistList {
+    #[serde(default)]
+    playlist: Vec<PlaylistSummary>,
+}
+
+#[derive(Deserialize)]
+struct PlaylistEntries {
+    #[serde(default)]
+    entry: Vec<RemoteSong>,
 }
 
 fn endpoint(server: &str, method: &str) -> Result<Url, String> {
@@ -61,10 +81,15 @@ fn endpoint(server: &str, method: &str) -> Result<Url, String> {
     Ok(url)
 }
 
-async fn search(server: &str, key: &str, query: &str) -> Result<Vec<RemoteSong>, String> {
-    let url = endpoint(server, "search3.view")?;
-    if key.trim().is_empty() || key.len() > 2048 || query.trim().is_empty() || query.len() > 512 {
-        return Err("Enter an API key and a search of up to 512 bytes.".into());
+async fn catalog_request(
+    server: &str,
+    key: &str,
+    method: &str,
+    params: &[(&str, &str)],
+) -> Result<Response, String> {
+    let url = endpoint(server, method)?;
+    if key.trim().is_empty() || key.len() > 2048 {
+        return Err("Enter a valid server API key.".into());
     }
     let client = Client::builder()
         .redirect(Policy::none())
@@ -75,14 +100,11 @@ async fn search(server: &str, key: &str, query: &str) -> Result<Vec<RemoteSong>,
         .get(url)
         .query(&[
             ("apiKey", key),
-            ("query", query.trim()),
             ("f", "json"),
             ("c", "orphetune"),
             ("v", "1.16.1"),
-            ("artistCount", "0"),
-            ("albumCount", "0"),
-            ("songCount", "50"),
         ])
+        .query(params)
         .send()
         .await
         .map_err(|_| "Could not reach the music server. Check the address and TLS certificate.")?;
@@ -112,15 +134,10 @@ async fn search(server: &str, key: &str, query: &str) -> Result<Vec<RemoteSong>,
                 "Authentication failed. Check your key and the server’s API key support.".into()
             }
             Some(code) => format!("Music server error {code}."),
-            None => "Music server rejected the search.".into(),
+            None => "Music server rejected the request.".into(),
         });
     }
-    let mut songs = result
-        .results
-        .ok_or("Music server omitted the search results.")?
-        .song;
-    songs.truncate(50);
-    Ok(songs)
+    Ok(result)
 }
 
 #[tauri::command]
@@ -131,7 +148,59 @@ pub async fn search_remote_library(
     query: String,
 ) -> Result<Vec<RemoteSong>, String> {
     crate::require_online(&app).await?;
-    search(&server, &key, &query).await
+    if query.trim().is_empty() || query.len() > 512 {
+        return Err("Enter a search of up to 512 bytes.".into());
+    }
+    let result = catalog_request(
+        &server,
+        &key,
+        "search3.view",
+        &[
+            ("query", query.trim()),
+            ("artistCount", "0"),
+            ("albumCount", "0"),
+            ("songCount", "50"),
+        ],
+    )
+    .await?;
+    let mut songs = result
+        .results
+        .ok_or("Music server omitted the search results.")?
+        .song;
+    songs.truncate(50);
+    Ok(songs)
+}
+
+#[tauri::command]
+pub async fn list_remote_playlists(
+    app: tauri::AppHandle,
+    server: String,
+    key: String,
+) -> Result<Vec<PlaylistSummary>, String> {
+    crate::require_online(&app).await?;
+    let result = catalog_request(&server, &key, "getPlaylists.view", &[]).await?;
+    Ok(result
+        .playlists
+        .ok_or("Music server omitted its playlist list.")?
+        .playlist)
+}
+
+#[tauri::command]
+pub async fn open_remote_playlist(
+    app: tauri::AppHandle,
+    server: String,
+    key: String,
+    id: String,
+) -> Result<Vec<RemoteSong>, String> {
+    crate::require_online(&app).await?;
+    if id.is_empty() || id.len() > 1024 {
+        return Err("Invalid playlist ID.".into());
+    }
+    let result = catalog_request(&server, &key, "getPlaylist.view", &[("id", &id)]).await?;
+    Ok(result
+        .playlist
+        .ok_or("Music server omitted the playlist.")?
+        .entry)
 }
 
 #[cfg(test)]

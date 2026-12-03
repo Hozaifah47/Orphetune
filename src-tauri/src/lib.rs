@@ -176,6 +176,8 @@ pub fn run() {
             artwork_cache::clear_artwork_cache,
             backup::export_backup,
             backup::restore_backup,
+            remote_library::list_remote_playlists,
+            remote_library::open_remote_playlist,
             remote_library::search_remote_library,
             remote_library::save_remote_song,
             playlist_files::import_playlist,
