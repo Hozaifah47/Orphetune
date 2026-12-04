@@ -88,14 +88,19 @@ if [[ "$TARGET_TRIPLE" == *-linux-* ]]; then
     exit 0
 fi
 if [[ "$TARGET_TRIPLE" == *-apple-darwin ]]; then
-    # A cached host executable may still refer to Homebrew's dynamic libraries.
-    if [[ ! -x "$FFMPEG_DEST" ]] || ! bash "$SCRIPT_DIR/check-macos-ffmpeg" "$FFMPEG_DEST"; then
+    sources="$BIN_DIR/ffmpeg-source"
+    receipt="$FFMPEG_DEST.sha256"
+    if [[ ! -f "$receipt" ]] || ! (cd "$BIN_DIR" && shasum -a 256 -c "$receipt"); then
         temp=$(mktemp "$BIN_DIR/.ffmpeg.XXXXXXXX")
         trap 'rm -f "$temp"' EXIT
-        bash "$SCRIPT_DIR/build-macos-ffmpeg" "$temp"
+        bash "$SCRIPT_DIR/build-macos-ffmpeg" "$temp" "$sources"
         bash "$SCRIPT_DIR/check-macos-ffmpeg" "$temp"
         mv -f "$temp" "$FFMPEG_DEST"
+        (cd "$BIN_DIR" && shasum -a 256 "${FFMPEG_DEST##*/}" ../../scripts/build-macos-ffmpeg ffmpeg-source/ffmpeg-9.1.tar.xz ffmpeg-source/lame-4.0.tar.gz) > "$receipt.tmp"
+        mv "$receipt.tmp" "$receipt"
     fi
+    "$FFMPEG_DEST" -version > "$BIN_DIR/ffmpeg-version.txt"
+    "$FFMPEG_DEST" -L > "$BIN_DIR/ffmpeg-license.txt"
     exit 0
 fi
 # 2. Fetch or link ffmpeg
@@ -112,6 +117,9 @@ else
         exit 1
     fi
 fi
+
+"$FFMPEG_DEST" -version > "$BIN_DIR/ffmpeg-version.txt"
+"$FFMPEG_DEST" -L > "$BIN_DIR/ffmpeg-license.txt"
 
 echo "[INFO] Sidecars ready:"
 ls -lh "${BIN_DIR}"

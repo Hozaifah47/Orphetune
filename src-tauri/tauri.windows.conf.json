@@ -1,7 +1,9 @@
 {
   "bundle": {
     "resources": {
-      "../docs/notices/rust-x86_64-pc-windows-msvc.txt.gz": "notices/rust-x86_64-pc-windows-msvc.txt.gz"
+      "../docs/notices/rust-x86_64-pc-windows-msvc.txt.gz": "notices/rust-x86_64-pc-windows-msvc.txt.gz",
+      "binaries/ffmpeg-version.txt": "notices/ffmpeg/version.txt",
+      "binaries/ffmpeg-license.txt": "notices/ffmpeg/license.txt"
     }
   }
 }

@@ -44,6 +44,11 @@ jobs:
             cmp "docs/notices/$name" "$app/Contents/Resources/notices/$name"
           done
           cmp node_modules/react/LICENSE "$app/Contents/Resources/notices/javascript/react/LICENSE"
+          for name in ffmpeg-9.1.tar.xz lame-4.0.tar.gz; do
+            cmp "src-tauri/binaries/ffmpeg-source/$name" "$app/Contents/Resources/notices/ffmpeg/$name"
+          done
+          cmp scripts/build-macos-ffmpeg "$app/Contents/Resources/notices/ffmpeg/build-macos-ffmpeg"
+          "$app/Contents/MacOS/ffmpeg" -version | cmp - "$app/Contents/Resources/notices/ffmpeg/version.txt"
           policy='(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local"))'
           sandbox-exec -p "$policy" "$app/Contents/MacOS/yt-dlp" --version
           sandbox-exec -p "$policy" /bin/bash scripts/check-macos-ffmpeg "$app/Contents/MacOS/ffmpeg"
@@ -66,6 +71,10 @@ jobs:
           $notice = 'rust-x86_64-pc-windows-msvc.txt.gz'
           foreach ($pair in @(@("docs/notices/$notice","$dir/notices/$notice"), @("node_modules/react/LICENSE","$dir/notices/javascript/react/LICENSE"))) {
             if ((Get-FileHash $pair[0]).Hash -ne (Get-FileHash $pair[1]).Hash) { throw "Notice differs: $($pair[1])" }
+          }
+          foreach ($record in @('version','license')) {
+            $source = Get-FileHash "src-tauri/binaries/ffmpeg-$record.txt"
+            if ($source.Hash -ne (Get-FileHash "$dir/notices/ffmpeg/$record.txt").Hash) { throw "FFmpeg record differs: $record" }
           }
           foreach ($helper in @('yt-dlp','ffmpeg')) {
             $flag = if ($helper -eq 'ffmpeg') { '-version' } else { '--version' }

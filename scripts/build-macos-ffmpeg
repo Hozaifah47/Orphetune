@@ -1,16 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Homebrew verifies the source archives against its formula checksums.
 dest=$1
+sources=$2
+mkdir -p "$sources"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-for formula in lame ffmpeg; do
-    brew fetch --build-from-source "$formula"
-    archive=$(brew --cache --build-from-source "$formula")
-    mkdir "$work/$formula"
-    tar -xf "$archive" -C "$work/$formula" --strip-components=1
-done
+
+extract_source() {
+    local name=$1 url=$2 expected=$3 archive
+    archive="$sources/${url##*/}"
+    if [[ ! -f "$archive" ]] || [[ "$(shasum -a 256 < "$archive" | cut -d ' ' -f 1)" != "$expected" ]]; then
+        curl --fail --location --retry 2 --max-time 300 "$url" -o "$work/download"
+        [[ "$(shasum -a 256 < "$work/download" | cut -d ' ' -f 1)" == "$expected" ]] || {
+            echo "$name source checksum mismatch" >&2; exit 1
+        }
+        mv "$work/download" "$archive"
+    fi
+    mkdir "$work/$name"
+    tar -xf "$archive" -C "$work/$name" --strip-components=1
+}
+
+extract_source ffmpeg https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+extract_source lame https://downloads.sourceforge.net/project/lame/lame/4.0/lame-4.0.tar.gz 3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb
 
 jobs=$(sysctl -n hw.ncpu)
 cd "$work/lame"
