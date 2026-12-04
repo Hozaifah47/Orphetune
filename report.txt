@@ -199,3 +199,6 @@ Hosted run 47366505287 passed on commit 5a796c1. Apt installed the artifact in a
 
 Phase 14 — Windows and macOS packaging
 GitHub Actions run 47369331902 passed both jobs for 4ff11e6. The Windows runner installed the NSIS package, executed the installed yt-dlp and FFmpeg, and observed the Orphetune window. The macOS runner opened the app bundle, observed a newly initialized application database, and executed both bundled helpers. The Mac had Homebrew FFmpeg installed for building. Its result does not establish portability to a clean Mac. Release signing, notarization and physical audio-device tests remain open.
+
+Phase 14 — macOS helper portability
+Hosted run 47395358774 passed on ed45f61. The macOS 15 runner copied the app to a new path, denied reads from /opt/homebrew and /usr/local, ran the packaged downloader, and encoded and decoded generated MP3 and M4A samples using the packaged FFmpeg. The relocated app started and initialized its database under the same restrictions. The Windows installer and startup checks passed in the same run. This verifies runtime independence from those package-manager paths on the runner. Signing, notarization, redistribution notices and physical audio-device acceptance remain pending.
