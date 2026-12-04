@@ -16,7 +16,7 @@
 | 11 | Statistics and listening insights | Requires persisted history |
 | 12 | Customization and portability | In progress. Settings, lyrics cache controls, M3U interchange, selective backup restore, multiple library folders, optional startup rescans, duplicate file review, catalog metadata editing, cache storage management, appearance/startup preferences, offline mode, automatic lyrics, download encoding, filename preferences and keyboard seeking verified on Ubuntu. Settings includes offline runtime diagnostics. Output routing is capability-dependent. Ubuntu system routing verified, physical-device and cross-platform acceptance pending |
 | 13 | Optional connected experience | Complete on packaged Ubuntu with Navidrome 0.65.0. Verified playlist sharing, server search, downloads, direct streaming, two-way playback handoff, server jukebox control and a second account appending to a public playlist with server-granted permissions. |
-| 14 | Production hardening and cross-platform packaging | In progress. Debian helper filename conflicts fixed and package contents verified. Clean installation, physical-device and cross-platform release checks remain open. |
+| 14 | Production hardening and cross-platform packaging | In progress. Debian helper filename conflicts fixed and package contents verified. Clean Ubuntu 24.04 amd64 installation and installed desktop startup verified in CI. Physical-device and non-Linux release checks remain open. |
 
 Baseline phases 0–5 precede expansion. Clean installations, migration safety, dependency checks and accessibility are release requirements. Synchronization and experimental audio processing require separate decisions.
 
