@@ -1,0 +1,47 @@
+name: Ubuntu package
+on:
+  push:
+    branches: [main, stabilize]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev ffmpeg xdotool xvfb
+      - name: Build Debian package
+        run: |
+          npm ci
+          bash scripts/fetch-sidecars
+          npm run tauri build -- --bundles deb
+      - name: Install on minimal Ubuntu
+        run: |
+          docker run --rm -v "$PWD/src-tauri/target/release/bundle/deb:/packages:ro" ubuntu:24.04 bash -euc '
+            apt-get update
+            apt-get install -y --no-install-recommends /packages/*.deb
+            dpkg --audit
+            test "$(dpkg-query -S /usr/bin/ffmpeg)" = "ffmpeg: /usr/bin/ffmpeg"
+            test "$(dpkg-query -S /usr/bin/orphetune-yt-dlp)" = "orphetune: /usr/bin/orphetune-yt-dlp"
+            orphetune-yt-dlp --version
+            ffmpeg -version
+            linked=$(ldd /usr/bin/orphetune)
+            if [[ "$linked" == *"not found"* ]]; then echo "$linked"; exit 1; fi
+          '
+      - name: Start installed desktop application
+        run: |
+          sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
+          xvfb-run -a dbus-run-session -- bash -euc '
+            /usr/bin/orphetune &
+            app=$!
+            trap "kill $app 2>/dev/null || true" EXIT
+            timeout 45 xdotool search --sync --onlyvisible --pid "$app" --name "^Orphetune$"
+          '

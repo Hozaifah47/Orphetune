@@ -192,3 +192,6 @@ All 41 frontend and 12 native tests passed, along with TypeScript, the frontend 
 
 Phase 14 — Debian package ownership
 The Ubuntu package now ships orphetune and orphetune-yt-dlp in /usr/bin and uses the distribution ffmpeg dependency. The previous archive included files at both system tool paths. Verified the new archive layout, executed its extracted provider, updated the desktop shortcut installation, and ran all 41 frontend and 12 native tests, TypeScript, strict Clippy and the release download-worker tests. Fixed an intermittent process inspection race in the worker test. A clean-system installation and non-Linux package checks remain pending.
+
+Phase 14 — Ubuntu installation regression
+The Ubuntu package workflow builds the Debian artifact, installs it with apt in a minimal Ubuntu 24.04 container, checks helper ownership and runtime linking, and opens the installed application under a virtual display on the runner. The local Docker socket requires administrator access and rootless namespaces are disabled here.
