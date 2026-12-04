@@ -14,7 +14,7 @@ done
 
 jobs=$(sysctl -n hw.ncpu)
 cd "$work/lame"
-./configure --prefix="$work/codecs" --disable-shared --enable-static --disable-frontend
+./configure --prefix="$work/codecs" --disable-shared --enable-static --disable-frontend --disable-decoder
 make -j"$jobs"
 make install
 
