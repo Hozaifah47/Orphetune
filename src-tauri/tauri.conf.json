@@ -44,6 +44,8 @@
       }
     },
     "resources": {
+      "../docs/notices/yt-dlp/LICENSE": "notices/yt-dlp/LICENSE",
+      "../docs/notices/yt-dlp/THIRD_PARTY_LICENSES.txt": "notices/yt-dlp/THIRD_PARTY_LICENSES.txt",
       "../node_modules/@fontsource/ibm-plex-sans/LICENSE": "notices/IBM-Plex-Sans.txt",
       "../node_modules/@fontsource/jetbrains-mono/LICENSE": "notices/JetBrains-Mono.txt",
       "../node_modules/@indic-transliteration/sanscript/LICENSE": "notices/javascript/@indic-transliteration/sanscript/LICENSE",
