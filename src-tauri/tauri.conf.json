@@ -45,7 +45,21 @@
     },
     "resources": {
       "../node_modules/@fontsource/ibm-plex-sans/LICENSE": "notices/IBM-Plex-Sans.txt",
-      "../node_modules/@fontsource/jetbrains-mono/LICENSE": "notices/JetBrains-Mono.txt"
+      "../node_modules/@fontsource/jetbrains-mono/LICENSE": "notices/JetBrains-Mono.txt",
+      "../node_modules/@indic-transliteration/sanscript/LICENSE": "notices/javascript/@indic-transliteration/sanscript/LICENSE",
+      "../node_modules/@tanstack/react-virtual/LICENSE": "notices/javascript/@tanstack/react-virtual/LICENSE",
+      "../node_modules/@tanstack/virtual-core/LICENSE": "notices/javascript/@tanstack/virtual-core/LICENSE",
+      "../node_modules/@tauri-apps/api/LICENSE-APACHE-2.0": "notices/javascript/@tauri-apps/api/LICENSE-APACHE-2.0",
+      "../node_modules/@tauri-apps/api/LICENSE-MIT": "notices/javascript/@tauri-apps/api/LICENSE-MIT",
+      "../node_modules/@tauri-apps/plugin-sql/LICENSE.spdx": "notices/javascript/@tauri-apps/plugin-sql/LICENSE.spdx",
+      "../node_modules/framer-motion/LICENSE.md": "notices/javascript/framer-motion/LICENSE.md",
+      "../node_modules/lucide-react/LICENSE": "notices/javascript/lucide-react/LICENSE",
+      "../node_modules/motion-dom/LICENSE.md": "notices/javascript/motion-dom/LICENSE.md",
+      "../node_modules/motion-utils/LICENSE.md": "notices/javascript/motion-utils/LICENSE.md",
+      "../node_modules/react/LICENSE": "notices/javascript/react/LICENSE",
+      "../node_modules/react-dom/LICENSE": "notices/javascript/react-dom/LICENSE",
+      "../node_modules/scheduler/LICENSE": "notices/javascript/scheduler/LICENSE",
+      "../node_modules/zustand/LICENSE": "notices/javascript/zustand/LICENSE"
     },
     "externalBin": [
       "binaries/yt-dlp",

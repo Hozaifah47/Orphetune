@@ -205,3 +205,6 @@ Hosted run 47395358774 passed on ed45f61. The macOS 15 runner copied the app to 
 
 Phase 14 — Bundled font notices
 The desktop bundle configuration now copies the complete IBM Plex Sans and JetBrains Mono notices from the locked frontend dependencies. Both extracted files in the rebuilt Ubuntu Debian package matched their upstream LICENSE files byte for byte. Ubuntu CI repeats the comparison after installation. Other third-party distribution notices and release signing remain open.
+
+Phase 14 — Bundled JavaScript dependency notices
+Inspected module paths in emitted production chunks and identified 13 npm runtime packages. The desktop package includes their 14 upstream license and SPDX files alongside the two font notices. All 16 installed resource paths were verified byte for byte in the rebuilt Debian archive. The Ubuntu installation workflow now checks every configured notice. Native Rust dependencies, media sidecars and their bundled components still require a separate redistribution review.

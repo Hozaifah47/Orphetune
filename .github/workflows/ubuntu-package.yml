@@ -39,8 +39,16 @@ jobs:
       - name: Start installed desktop application
         run: |
           sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
-          cmp node_modules/@fontsource/ibm-plex-sans/LICENSE /usr/lib/Orphetune/notices/IBM-Plex-Sans.txt
-          cmp node_modules/@fontsource/jetbrains-mono/LICENSE /usr/lib/Orphetune/notices/JetBrains-Mono.txt
+          python3 - <<'PYTHON'
+          import json
+          from pathlib import Path
+          config = Path('src-tauri/tauri.conf.json')
+          resources = json.loads(config.read_text())['bundle']['resources']
+          for source, destination in resources.items():
+              if destination.startswith('notices/'):
+                  installed = Path('/usr/lib/Orphetune') / destination
+                  assert installed.read_bytes() == (config.parent / source).read_bytes(), destination
+          PYTHON
           xvfb-run -a dbus-run-session -- bash -euc '
             /usr/bin/orphetune &
             app=$!
