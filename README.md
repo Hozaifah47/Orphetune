@@ -14,7 +14,7 @@ src-tauri/binaries/ffmpeg-<target-triple>[.exe]
 
 ### Install or update
 
-Run `bash scripts/fetch-sidecars` in the repository root. The script verifies yt-dlp against the platform-specific SHA-256 digest from its pinned release and atomically replaces stale copies. Maintainers updating the pin must update the release tag and all four asset digests together. On Linux the package installs its pinned provider as `orphetune-yt-dlp` and uses `/usr/bin/ffmpeg` from the distribution. Other targets copy FFmpeg from the host installation. A distributable FFmpeg build and its licensing notices require separate verification on each target.
+Run `bash scripts/fetch-sidecars` in the repository root. The script verifies yt-dlp against the platform-specific SHA-256 digest from its pinned release and atomically replaces stale copies. Maintainers updating the pin must update the release tag and all four asset digests together. On Linux the package installs its pinned provider as `orphetune-yt-dlp` and uses `/usr/bin/ffmpeg` from the distribution. On macOS the script uses Homebrew to fetch verified FFmpeg and LAME source archives and builds the helper with static codec libraries. It checks the linked libraries and tests MP3 and M4A encoding and decoding before caching the executable. Build with Xcode Command Line Tools and Homebrew installed. Windows copies the host FFmpeg executable. A distributable FFmpeg build and its licensing notices require separate verification on each target.
 
 ### Manual Update
 

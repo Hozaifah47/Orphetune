@@ -37,11 +37,16 @@ jobs:
       - if: runner.os == 'macOS'
         shell: bash
         run: |
-          app=src-tauri/target/release/bundle/macos/Orphetune.app
-          "$app/Contents/MacOS/yt-dlp" --version
-          bash scripts/check-macos-ffmpeg "$app/Contents/MacOS/ffmpeg"
-          open "$app"
+          app="$RUNNER_TEMP/Relocated Orphetune.app"
+          ditto src-tauri/target/release/bundle/macos/Orphetune.app "$app"
+          policy='(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local"))'
+          sandbox-exec -p "$policy" "$app/Contents/MacOS/yt-dlp" --version
+          sandbox-exec -p "$policy" /bin/bash scripts/check-macos-ffmpeg "$app/Contents/MacOS/ffmpeg"
+          sandbox-exec -p "$policy" "$app/Contents/MacOS/orphetune" &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
           for i in {1..60}; do
+            kill -0 "$app_pid"
             if test -s "$HOME/Library/Application Support/com.orphetune.app/orphetune.db"; then exit 0; fi
             sleep 1
           done
