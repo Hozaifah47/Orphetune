@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../docs/notices/rust-x86_64-pc-windows-msvc.txt.gz": "notices/rust-x86_64-pc-windows-msvc.txt.gz"
+    }
+  }
+}

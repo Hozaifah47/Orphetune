@@ -1,4 +1,4 @@
-"""Write the locked Ubuntu amd64 runtime dependency notices to standard output."""
+"""Write the locked target-specific runtime dependency notices to standard output."""
 from collections import defaultdict
 from functools import lru_cache
 import hashlib
@@ -6,10 +6,10 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import argparse
 from urllib.request import urlopen
 
 MANIFEST = Path(__file__).resolve().parents[1] / "src-tauri/Cargo.toml"
-TARGET = "x86_64-unknown-linux-gnu"
 FLAGS = ["--locked", "--manifest-path", str(MANIFEST)]
 REPOSITORY_FILES = {
     "alloc-stdlib": ["LICENSE"],
@@ -34,11 +34,16 @@ def notices(package, packages):
         relative = file.relative_to(root)
         if file.is_file() and (re.match(r"^(licen[cs]e|copying|copyright|notice|unlicense)([.-]|$)", file.name, re.I)
                                or any(part.lower() in {"licenses", "licences"} for part in relative.parts[:-1])):
-            yield str(relative), file.read_bytes()
-    if name in REPOSITORY_FILES:
+            yield relative.as_posix(), file.read_bytes()
+    filenames = REPOSITORY_FILES.get(name, [])
+    if package["repository"] == "https://github.com/madsmtm/objc2":
+        filenames = ["LICENSE.md"]
+    elif package["repository"] == "https://github.com/wravery/webview2-rs":
+        filenames = ["LICENSE"]
+    if filenames:
         revision = json.loads((root / ".cargo_vcs_info.json").read_text())["git"]["sha1"]
         repo = package["repository"].removesuffix(".git").removeprefix("https://github.com/")
-        for filename in REPOSITORY_FILES[name]:
+        for filename in filenames:
             url = f"https://raw.githubusercontent.com/{repo}/{revision}/{filename}"
             yield url, upstream(url)
     if name == "selectors":
@@ -52,11 +57,14 @@ def notices(package, packages):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", help="Cargo target triple")
+    target = parser.parse_args().target
     packages = json.loads(subprocess.check_output(
-        ["cargo", "metadata", *FLAGS, "--format-version", "1", "--filter-platform", TARGET]
+        ["cargo", "metadata", *FLAGS, "--format-version", "1", "--filter-platform", target]
     ))["packages"]
     tree = subprocess.check_output(
-        ["cargo", "tree", *FLAGS, "--target", TARGET, "-e", "normal", "--prefix", "none", "--format", "{p}"], text=True)
+        ["cargo", "tree", *FLAGS, "--target", target, "-e", "normal", "--prefix", "none", "--format", "{p}"], text=True)
     selected = {tuple(row.split()[:2]) for row in tree.splitlines()}
     texts = {}
     entries = defaultdict(list)
@@ -70,7 +78,7 @@ def main():
             entries[label].append(f"{source} [{key}]")
         if not entries[label]:
             raise ValueError(f"Missing notice for {label}")
-    print("Cargo runtime dependency graph for " + TARGET)
+    print("Cargo runtime dependency graph for " + target)
     for package, sources in entries.items():
         print(package, *sources, sep="\n  ")
     for key, text in sorted(texts.items()):

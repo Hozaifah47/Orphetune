@@ -39,6 +39,11 @@ jobs:
         run: |
           app="$RUNNER_TEMP/Relocated Orphetune.app"
           ditto src-tauri/target/release/bundle/macos/Orphetune.app "$app"
+          for arch in aarch64 x86_64; do
+            name="rust-$arch-apple-darwin.txt.gz"
+            cmp "docs/notices/$name" "$app/Contents/Resources/notices/$name"
+          done
+          cmp node_modules/react/LICENSE "$app/Contents/Resources/notices/javascript/react/LICENSE"
           policy='(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local"))'
           sandbox-exec -p "$policy" "$app/Contents/MacOS/yt-dlp" --version
           sandbox-exec -p "$policy" /bin/bash scripts/check-macos-ffmpeg "$app/Contents/MacOS/ffmpeg"
@@ -58,6 +63,10 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'Orphetune'
           $install = Start-Process $installer.FullName -ArgumentList "/S","/D=$dir" -PassThru -Wait
           if ($install.ExitCode) { throw "Installer exited $($install.ExitCode)" }
+          $notice = 'rust-x86_64-pc-windows-msvc.txt.gz'
+          foreach ($pair in @(@("docs/notices/$notice","$dir/notices/$notice"), @("node_modules/react/LICENSE","$dir/notices/javascript/react/LICENSE"))) {
+            if ((Get-FileHash $pair[0]).Hash -ne (Get-FileHash $pair[1]).Hash) { throw "Notice differs: $($pair[1])" }
+          }
           foreach ($helper in @('yt-dlp','ffmpeg')) {
             $flag = if ($helper -eq 'ffmpeg') { '-version' } else { '--version' }
             & "$dir/$helper.exe" $flag
