@@ -39,6 +39,8 @@ jobs:
       - name: Start installed desktop application
         run: |
           sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
+          cmp node_modules/@fontsource/ibm-plex-sans/LICENSE /usr/lib/Orphetune/notices/IBM-Plex-Sans.txt
+          cmp node_modules/@fontsource/jetbrains-mono/LICENSE /usr/lib/Orphetune/notices/JetBrains-Mono.txt
           xvfb-run -a dbus-run-session -- bash -euc '
             /usr/bin/orphetune &
             app=$!

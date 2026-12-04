@@ -43,6 +43,10 @@
         "depends": ["ffmpeg", "gstreamer1.0-libav", "gstreamer1.0-plugins-good"]
       }
     },
+    "resources": {
+      "../node_modules/@fontsource/ibm-plex-sans/LICENSE": "notices/IBM-Plex-Sans.txt",
+      "../node_modules/@fontsource/jetbrains-mono/LICENSE": "notices/JetBrains-Mono.txt"
+    },
     "externalBin": [
       "binaries/yt-dlp",
       "binaries/ffmpeg"

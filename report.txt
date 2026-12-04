@@ -202,3 +202,6 @@ GitHub Actions run 47369331902 passed both jobs for 4ff11e6. The Windows runner 
 
 Phase 14 — macOS helper portability
 Hosted run 47395358774 passed on ed45f61. The macOS 15 runner copied the app to a new path, denied reads from /opt/homebrew and /usr/local, ran the packaged downloader, and encoded and decoded generated MP3 and M4A samples using the packaged FFmpeg. The relocated app started and initialized its database under the same restrictions. The Windows installer and startup checks passed in the same run. This verifies runtime independence from those package-manager paths on the runner. Signing, notarization, redistribution notices and physical audio-device acceptance remain pending.
+
+Phase 14 — Bundled font notices
+The desktop bundle configuration now copies the complete IBM Plex Sans and JetBrains Mono notices from the locked frontend dependencies. Both extracted files in the rebuilt Ubuntu Debian package matched their upstream LICENSE files byte for byte. Ubuntu CI repeats the comparison after installation. Other third-party distribution notices and release signing remain open.
