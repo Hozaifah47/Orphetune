@@ -22,8 +22,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - if: runner.os == 'macOS'
-        run: brew list ffmpeg >/dev/null || brew install ffmpeg
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -41,7 +39,7 @@ jobs:
         run: |
           app=src-tauri/target/release/bundle/macos/Orphetune.app
           "$app/Contents/MacOS/yt-dlp" --version
-          "$app/Contents/MacOS/ffmpeg" -version
+          bash scripts/check-macos-ffmpeg "$app/Contents/MacOS/ffmpeg"
           open "$app"
           for i in {1..60}; do
             if test -s "$HOME/Library/Application Support/com.orphetune.app/orphetune.db"; then exit 0; fi

@@ -87,6 +87,17 @@ if [[ "$TARGET_TRIPLE" == *-linux-* ]]; then
     [[ -x /usr/bin/ffmpeg ]] || { echo "Install the ffmpeg package." >&2; exit 1; }
     exit 0
 fi
+if [[ "$TARGET_TRIPLE" == *-apple-darwin ]]; then
+    # A cached host executable may still refer to Homebrew's dynamic libraries.
+    if [[ ! -x "$FFMPEG_DEST" ]] || ! bash "$SCRIPT_DIR/check-macos-ffmpeg" "$FFMPEG_DEST"; then
+        temp=$(mktemp "$BIN_DIR/.ffmpeg.XXXXXXXX")
+        trap 'rm -f "$temp"' EXIT
+        bash "$SCRIPT_DIR/build-macos-ffmpeg" "$temp"
+        bash "$SCRIPT_DIR/check-macos-ffmpeg" "$temp"
+        mv -f "$temp" "$FFMPEG_DEST"
+    fi
+    exit 0
+fi
 # 2. Fetch or link ffmpeg
 if [ -f "${FFMPEG_DEST}" ]; then
     echo "[INFO] ffmpeg sidecar already exists at ${FFMPEG_DEST}"

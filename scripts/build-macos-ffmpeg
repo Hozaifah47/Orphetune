@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Homebrew verifies the source archives against its formula checksums.
+dest=$1
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for formula in lame ffmpeg; do
+    brew fetch --build-from-source "$formula"
+    archive=$(brew --cache --build-from-source "$formula")
+    mkdir "$work/$formula"
+    tar -xf "$archive" -C "$work/$formula" --strip-components=1
+done
+
+jobs=$(sysctl -n hw.ncpu)
+cd "$work/lame"
+./configure --prefix="$work/codecs" --disable-shared --enable-static --disable-frontend
+make -j"$jobs"
+make install
+
+cd "$work/ffmpeg"
+./configure --disable-autodetect --disable-shared --enable-static \
+    --enable-libmp3lame --extra-cflags="-I$work/codecs/include" \
+    --extra-ldflags="-L$work/codecs/lib" --disable-doc --disable-debug \
+    --disable-ffplay --disable-ffprobe
+make -j"$jobs" ffmpeg
+install -m 755 ffmpeg "$dest"

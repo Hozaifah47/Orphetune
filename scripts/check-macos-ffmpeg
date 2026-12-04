@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ffmpeg=$1
+libraries=$(otool -L "$ffmpeg")
+while read -r library; do
+    case "$library" in
+        /usr/lib/*|/System/Library/*) ;;
+        *) echo "External FFmpeg dependency: $library" >&2; exit 1 ;;
+    esac
+done < <(printf '%s\n' "$libraries" | sed '1d;s/^[[:space:]]*//;s/ (compatibility version.*//')
+
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+for format in mp3 m4a; do
+    "$ffmpeg" -nostdin -v error -f lavfi -i sine=duration=0.2 "$temp/sample.$format"
+    "$ffmpeg" -nostdin -v error -i "$temp/sample.$format" -f null -
+done
