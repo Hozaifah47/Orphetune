@@ -1,0 +1,70 @@
+name: Desktop packages
+on:
+  push:
+    branches: [main, stabilize]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            bundle: app
+          - os: windows-2022
+            bundle: nsis
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: runner.os == 'macOS'
+        run: brew list ffmpeg >/dev/null || brew install ffmpeg
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $binary = Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (!$binary) { throw 'FFmpeg executable missing from package' }
+          $binary.DirectoryName | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - run: npm ci
+      - shell: bash
+        run: bash scripts/fetch-sidecars
+      - run: npm run tauri build -- --bundles ${{ matrix.bundle }}
+      - if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=src-tauri/target/release/bundle/macos/Orphetune.app
+          "$app/Contents/MacOS/yt-dlp" --version
+          "$app/Contents/MacOS/ffmpeg" -version
+          open "$app"
+          for i in {1..60}; do
+            if test -s "$HOME/Library/Application Support/com.orphetune.app/orphetune.db"; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe -ErrorAction Stop
+          $dir = Join-Path $env:RUNNER_TEMP 'Orphetune'
+          $install = Start-Process $installer.FullName -ArgumentList "/S","/D=$dir" -PassThru -Wait
+          if ($install.ExitCode) { throw "Installer exited $($install.ExitCode)" }
+          foreach ($helper in @('yt-dlp','ffmpeg')) {
+            $flag = if ($helper -eq 'ffmpeg') { '-version' } else { '--version' }
+            & "$dir/$helper.exe" $flag
+            if ($LASTEXITCODE) { throw "$helper failed" }
+          }
+          $app = Start-Process "$dir/orphetune.exe" -PassThru
+          for ($i=0; $i -lt 60; $i++) {
+            $app.Refresh()
+            if ($app.HasExited) { throw "Application exited $($app.ExitCode)" }
+            if ($app.MainWindowTitle -eq 'Orphetune') { $app.CloseMainWindow(); exit 0 }
+            Start-Sleep 1
+          }
+          throw 'Application window did not open'
