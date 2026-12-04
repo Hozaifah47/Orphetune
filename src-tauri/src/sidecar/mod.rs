@@ -99,6 +99,21 @@ impl Drop for Registration<'_> {
 /// Resolve paths to sidecar binaries: yt-dlp and ffmpeg
 fn resolve_sidecar_path(name: &str) -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    {
+        let dir = exe.parent().ok_or("Application directory unavailable")?;
+        let packaged = match name {
+            "yt-dlp" => dir.join("orphetune-yt-dlp"),
+            "ffmpeg" => PathBuf::from("/usr/bin/ffmpeg"),
+            _ => return Err("Unknown media helper.".into()),
+        };
+        if packaged.is_file() || dir == std::path::Path::new("/usr/bin") {
+            return packaged
+                .is_file()
+                .then_some(packaged)
+                .ok_or_else(|| format!("Missing {name} helper."));
+        }
+    }
     let bin = exe
         .parent()
         .ok_or("Application directory unavailable")?

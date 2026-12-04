@@ -14,13 +14,13 @@ src-tauri/binaries/ffmpeg-<target-triple>[.exe]
 
 ### Install or update
 
-Run `bash scripts/fetch-sidecars` in the repository root. The script verifies yt-dlp against the platform-specific SHA-256 digest from its pinned release and atomically replaces stale copies. Maintainers updating the pin must update the release tag and all four asset digests together. FFmpeg currently comes from the host installation. A distributable FFmpeg build and its licensing notices require separate verification on each target.
+Run `bash scripts/fetch-sidecars` in the repository root. The script verifies yt-dlp against the platform-specific SHA-256 digest from its pinned release and atomically replaces stale copies. Maintainers updating the pin must update the release tag and all four asset digests together. On Linux the package installs its pinned provider as `orphetune-yt-dlp` and uses `/usr/bin/ffmpeg` from the distribution. Other targets copy FFmpeg from the host installation. A distributable FFmpeg build and its licensing notices require separate verification on each target.
 
 ### Manual Update
 
 You can also manually place binaries in `src-tauri/binaries/`:
-- **Linux (x86_64)**: `yt-dlp-x86_64-unknown-linux-gnu`, `ffmpeg-x86_64-unknown-linux-gnu`
-- **Linux (aarch64)**: `yt-dlp-aarch64-unknown-linux-gnu`, `ffmpeg-aarch64-unknown-linux-gnu`
+- **Linux (x86_64)**: `orphetune-yt-dlp-x86_64-unknown-linux-gnu`
+- **Linux (aarch64)**: `orphetune-yt-dlp-aarch64-unknown-linux-gnu`
 - **macOS (Apple Silicon)**: `yt-dlp-aarch64-apple-darwin`, `ffmpeg-aarch64-apple-darwin`
 - **macOS (Intel)**: `yt-dlp-x86_64-apple-darwin`, `ffmpeg-x86_64-apple-darwin`
 - **Windows (x64)**: `yt-dlp-x86_64-pc-windows-msvc.exe`, `ffmpeg-x86_64-pc-windows-msvc.exe`

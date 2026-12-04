@@ -53,6 +53,9 @@ if [[ "${TARGET_TRIPLE}" == *"windows"* ]]; then
 fi
 
 YTDLP_DEST="${BIN_DIR}/yt-dlp-${TARGET_TRIPLE}${EXT}"
+if [[ "$TARGET_TRIPLE" == *-linux-* ]]; then
+    YTDLP_DEST="${BIN_DIR}/orphetune-yt-dlp-${TARGET_TRIPLE}"
+fi
 FFMPEG_DEST="${BIN_DIR}/ffmpeg-${TARGET_TRIPLE}${EXT}"
 
 case "${TARGET_TRIPLE}" in
@@ -80,6 +83,10 @@ if [[ ! -f "$YTDLP_DEST" ]] || [[ "$(checksum "$YTDLP_DEST")" != "$digest" ]]; t
     mv -f "$temp" "$YTDLP_DEST"
 fi
 
+if [[ "$TARGET_TRIPLE" == *-linux-* ]]; then
+    [[ -x /usr/bin/ffmpeg ]] || { echo "Install the ffmpeg package." >&2; exit 1; }
+    exit 0
+fi
 # 2. Fetch or link ffmpeg
 if [ -f "${FFMPEG_DEST}" ]; then
     echo "[INFO] ffmpeg sidecar already exists at ${FFMPEG_DEST}"

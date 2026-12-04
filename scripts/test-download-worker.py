@@ -43,7 +43,7 @@ sys.stdin.buffer.read()
 worker.stdin.close()
 sys.exit(0 if worker.wait() == 1 else 1)
 """
-        env = dict(os.environ, TEST_FFMPEG=str(RELEASE / "ffmpeg"))
+        env = dict(os.environ, TEST_FFMPEG=shutil.which("ffmpeg") or str(RELEASE / "ffmpeg"))
         parent = subprocess.Popen(["python3", "-c", script], cwd=root, env=env, stdin=subprocess.PIPE)
         try:
             wait_for(lambda: any(root.glob(".orphetune-transfer-*/partial.wav")))
@@ -55,8 +55,10 @@ sys.exit(0 if worker.wait() == 1 else 1)
             assert parent.wait(timeout=5) == (-signal.SIGKILL if interrupt_parent else 0)
             wait_for(lambda: not list(root.glob(".orphetune-transfer-*")))
             stat = Path(f"/proc/{encoder}/stat")
-            if stat.exists():
+            try:
                 assert stat.read_text().split()[2] == "Z", "FFmpeg is still running"
+            except (FileNotFoundError, ProcessLookupError):
+                pass
         finally:
             if parent.poll() is None:
                 parent.kill()
