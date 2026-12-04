@@ -208,3 +208,6 @@ The desktop bundle configuration now copies the complete IBM Plex Sans and JetBr
 
 Phase 14 — Bundled JavaScript dependency notices
 Inspected module paths in emitted production chunks and identified 13 npm runtime packages. The desktop package includes their 14 upstream license and SPDX files alongside the two font notices. All 16 installed resource paths were verified byte for byte in the rebuilt Debian archive. The Ubuntu installation workflow now checks every configured notice. Native Rust dependencies, media sidecars and their bundled components still require a separate redistribution review.
+
+Phase 14 — Ubuntu amd64 native dependency notices
+The Debian archive includes /usr/share/doc/orphetune/rust-linux-amd64.txt.gz. It indexes 335 third-party packages in the locked Cargo normal dependency graph for this target and stores 240 distinct notice texts. For crates that omit standalone texts, the generator includes notices from the recorded repository revision or, for selectors, its source header and the MPL 2.0 text. The extracted index matched the generator output byte for byte. Ubuntu CI now regenerates and compares it. Other native targets, media sidecars and release sign-off remain open.

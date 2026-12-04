@@ -5,6 +5,13 @@
     }
   },
   "bundle": {
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/doc/orphetune/rust-linux-amd64.txt.gz": "../docs/notices/rust-linux-amd64.txt.gz"
+        }
+      }
+    },
     "externalBin": [
       "binaries/orphetune-yt-dlp"
     ]

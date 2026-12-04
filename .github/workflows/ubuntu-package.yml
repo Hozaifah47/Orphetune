@@ -49,6 +49,8 @@ jobs:
                   installed = Path('/usr/lib/Orphetune') / destination
                   assert installed.read_bytes() == (config.parent / source).read_bytes(), destination
           PYTHON
+          python3 scripts/linux-crate-notices.py > "$RUNNER_TEMP/rust-linux-amd64.txt"
+          gzip -dc /usr/share/doc/orphetune/rust-linux-amd64.txt.gz | cmp - "$RUNNER_TEMP/rust-linux-amd64.txt"
           xvfb-run -a dbus-run-session -- bash -euc '
             /usr/bin/orphetune &
             app=$!
