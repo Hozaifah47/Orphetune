@@ -22,14 +22,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          choco install ffmpeg -y --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $binary = Get-ChildItem "$env:ChocolateyInstall/lib/ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
-          if (!$binary) { throw 'FFmpeg executable missing from package' }
-          $binary.DirectoryName | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
       - run: npm ci
       - shell: bash
         run: bash scripts/fetch-sidecars
@@ -75,6 +67,19 @@ jobs:
           foreach ($record in @('version','license')) {
             $source = Get-FileHash "src-tauri/binaries/ffmpeg-$record.txt"
             if ($source.Hash -ne (Get-FileHash "$dir/notices/ffmpeg/$record.txt").Hash) { throw "FFmpeg record differs: $record" }
+          }
+          foreach ($pair in @(@('ffmpeg.exe','ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07'),
+                               @('notices/ffmpeg/ffmpeg-9.1.tar.xz','1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433'),
+                               @('notices/ffmpeg/distributor-LICENSE.txt','8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903'),
+                               @('notices/ffmpeg/distributor-README.txt','693a04eb542211fceb84169b073578311c0fed751d716ff90806e0818c71e780'))) {
+            if ((Get-FileHash "$dir/$($pair[0])").Hash -ne $pair[1]) { throw "FFmpeg artifact differs: $($pair[0])" }
+          }
+          foreach ($format in @('mp3','m4a')) {
+            $sample = Join-Path $env:RUNNER_TEMP "orphetune-test.$format"
+            & "$dir/ffmpeg.exe" -nostdin -v error -f lavfi -i sine=duration=0.2 -y $sample
+            if ($LASTEXITCODE) { throw "$format encode failed" }
+            & "$dir/ffmpeg.exe" -nostdin -v error -i $sample -f null -
+            if ($LASTEXITCODE) { throw "$format decode failed" }
           }
           foreach ($helper in @('yt-dlp','ffmpeg')) {
             $flag = if ($helper -eq 'ffmpeg') { '-version' } else { '--version' }

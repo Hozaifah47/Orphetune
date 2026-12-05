@@ -3,7 +3,10 @@
     "resources": {
       "../docs/notices/rust-x86_64-pc-windows-msvc.txt.gz": "notices/rust-x86_64-pc-windows-msvc.txt.gz",
       "binaries/ffmpeg-version.txt": "notices/ffmpeg/version.txt",
-      "binaries/ffmpeg-license.txt": "notices/ffmpeg/license.txt"
+      "binaries/ffmpeg-license.txt": "notices/ffmpeg/license.txt",
+      "binaries/ffmpeg-distributor-LICENSE.txt": "notices/ffmpeg/distributor-LICENSE.txt",
+      "binaries/ffmpeg-distributor-README.txt": "notices/ffmpeg/distributor-README.txt",
+      "binaries/ffmpeg-source/ffmpeg-9.1.tar.xz": "notices/ffmpeg/ffmpeg-9.1.tar.xz"
     }
   }
 }

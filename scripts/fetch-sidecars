@@ -103,20 +103,7 @@ if [[ "$TARGET_TRIPLE" == *-apple-darwin ]]; then
     "$FFMPEG_DEST" -L > "$BIN_DIR/ffmpeg-license.txt"
     exit 0
 fi
-# 2. Fetch or link ffmpeg
-if [ -f "${FFMPEG_DEST}" ]; then
-    echo "[INFO] ffmpeg sidecar already exists at ${FFMPEG_DEST}"
-else
-    echo "[INFO] Setting up ffmpeg sidecar..."
-    if command -v ffmpeg >/dev/null 2>&1; then
-        echo "[INFO] Copying host ffmpeg from $(which ffmpeg) to ${FFMPEG_DEST}"
-        cp "$(which ffmpeg)" "${FFMPEG_DEST}"
-        chmod +x "${FFMPEG_DEST}"
-    else
-        echo "[ERR] ffmpeg not found on host. Please install ffmpeg or place ffmpeg-${TARGET_TRIPLE}${EXT} in src-tauri/binaries/."
-        exit 1
-    fi
-fi
+python "$SCRIPT_DIR/fetch-windows-ffmpeg.py"
 
 "$FFMPEG_DEST" -version > "$BIN_DIR/ffmpeg-version.txt"
 "$FFMPEG_DEST" -L > "$BIN_DIR/ffmpeg-license.txt"
