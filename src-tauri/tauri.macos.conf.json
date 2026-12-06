@@ -5,7 +5,7 @@
       "../docs/notices/rust-x86_64-apple-darwin.txt.gz": "notices/rust-x86_64-apple-darwin.txt.gz",
       "binaries/ffmpeg-version.txt": "notices/ffmpeg/version.txt",
       "binaries/ffmpeg-license.txt": "notices/ffmpeg/license.txt",
-      "../scripts/build-macos-ffmpeg": "notices/ffmpeg/build-macos-ffmpeg",
+      "../scripts/build-ffmpeg": "notices/ffmpeg/build-ffmpeg",
       "binaries/ffmpeg-source/ffmpeg-9.1.tar.xz": "notices/ffmpeg/ffmpeg-9.1.tar.xz",
       "binaries/ffmpeg-source/lame-4.0.tar.gz": "notices/ffmpeg/lame-4.0.tar.gz"
     }

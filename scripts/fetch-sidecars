@@ -36,7 +36,7 @@ else
                 *) echo "Unsupported Darwin arch: ${ARCH}"; exit 1 ;;
             esac
             ;;
-        MINGW*|MSYS*|CYGWIN*)
+        MINGW*|MSYS*|UCRT*|CYGWIN*)
             TARGET_TRIPLE="x86_64-pc-windows-msvc"
             ;;
         *)
@@ -87,26 +87,23 @@ if [[ "$TARGET_TRIPLE" == *-linux-* ]]; then
     [[ -x /usr/bin/ffmpeg ]] || { echo "Install the ffmpeg package." >&2; exit 1; }
     exit 0
 fi
-if [[ "$TARGET_TRIPLE" == *-apple-darwin ]]; then
-    sources="$BIN_DIR/ffmpeg-source"
-    receipt="$FFMPEG_DEST.sha256"
-    if [[ ! -f "$receipt" ]] || ! (cd "$BIN_DIR" && shasum -a 256 -c "$receipt"); then
-        temp=$(mktemp "$BIN_DIR/.ffmpeg.XXXXXXXX")
-        trap 'rm -f "$temp"' EXIT
-        bash "$SCRIPT_DIR/build-macos-ffmpeg" "$temp" "$sources"
-        bash "$SCRIPT_DIR/check-macos-ffmpeg" "$temp"
-        mv -f "$temp" "$FFMPEG_DEST"
-        (cd "$BIN_DIR" && shasum -a 256 "${FFMPEG_DEST##*/}" ../../scripts/build-macos-ffmpeg ffmpeg-source/ffmpeg-9.1.tar.xz ffmpeg-source/lame-4.0.tar.gz) > "$receipt.tmp"
-        mv "$receipt.tmp" "$receipt"
-    fi
-    "$FFMPEG_DEST" -version > "$BIN_DIR/ffmpeg-version.txt"
-    "$FFMPEG_DEST" -L > "$BIN_DIR/ffmpeg-license.txt"
-    exit 0
+sources="$BIN_DIR/ffmpeg-source"
+receipt="$FFMPEG_DEST.sha256"
+archives=(ffmpeg-source/ffmpeg-9.1.tar.xz ffmpeg-source/lame-4.0.tar.gz)
+if [[ "$TARGET_TRIPLE" == *windows* ]]; then
+    [[ "${MSYSTEM:-}" == UCRT64 ]] || { echo "Build Windows sidecars in an MSYS2 UCRT64 shell." >&2; exit 1; }
+    archives+=(ffmpeg-source/zlib-1.3.1.tar.gz)
 fi
-python "$SCRIPT_DIR/fetch-windows-ffmpeg.py"
-
+if [[ ! -f "$receipt" ]] || ! (cd "$BIN_DIR" && shasum -a 256 -c "$receipt"); then
+    temp=$(mktemp "$BIN_DIR/.ffmpeg.XXXXXXXX")
+    trap 'rm -f "$temp"' EXIT
+    bash "$SCRIPT_DIR/build-ffmpeg" "$temp" "$sources"
+    if [[ "$TARGET_TRIPLE" == *-apple-darwin ]]; then
+        bash "$SCRIPT_DIR/check-macos-ffmpeg" "$temp"
+    fi
+    mv -f "$temp" "$FFMPEG_DEST"
+    (cd "$BIN_DIR" && shasum -a 256 "${FFMPEG_DEST##*/}" ../../scripts/build-ffmpeg "${archives[@]}") > "$receipt.tmp"
+    mv "$receipt.tmp" "$receipt"
+fi
 "$FFMPEG_DEST" -version > "$BIN_DIR/ffmpeg-version.txt"
 "$FFMPEG_DEST" -L > "$BIN_DIR/ffmpeg-license.txt"
-
-echo "[INFO] Sidecars ready:"
-ls -lh "${BIN_DIR}"
