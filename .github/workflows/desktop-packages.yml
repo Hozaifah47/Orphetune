@@ -98,11 +98,23 @@ jobs:
             & "$dir/$helper.exe" $flag
             if ($LASTEXITCODE) { throw "$helper failed" }
           }
+          $music = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'playback-library')
+          & "$dir/ffmpeg.exe" -nostdin -v error -f lavfi -i sine=duration=30 -metadata title=FixtureSong "$music/FixtureSong.mp3"
+          if ($LASTEXITCODE) { throw 'Playback fixture generation failed' }
+          $config = New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'com.orphetune.app')
+          ConvertTo-Json -InputObject @('\\?\' + $music.FullName) -Compress | Set-Content -Encoding utf8NoBOM "$config/library-grant.json"
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=19222 --remote-debugging-address=127.0.0.1 --mute-audio'
           $app = Start-Process "$dir/orphetune.exe" -PassThru
           for ($i=0; $i -lt 60; $i++) {
             $app.Refresh()
             if ($app.HasExited) { throw "Application exited $($app.ExitCode)" }
-            if ($app.MainWindowTitle -eq 'Orphetune') { $app.CloseMainWindow(); exit 0 }
+            if ($app.MainWindowTitle -eq 'Orphetune') {
+              try {
+                node scripts/test-windows-playback.mjs
+                if ($LASTEXITCODE) { throw 'Local playback failed' }
+              } finally { $app.CloseMainWindow() }
+              exit 0
+            }
             Start-Sleep 1
           }
           throw 'Application window did not open'
