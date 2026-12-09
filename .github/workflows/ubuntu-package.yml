@@ -17,7 +17,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev ffmpeg xdotool xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev ffmpeg xdotool xvfb openbox at-spi2-core gir1.2-atspi-2.0 python3-gi pulseaudio gstreamer1.0-pulseaudio gstreamer1.0-plugins-good gstreamer1.0-libav
       - name: Build Debian package
         run: |
           npm ci
@@ -55,9 +55,13 @@ jobs:
             python3 scripts/crate-notices.py "$target" > "$RUNNER_TEMP/rust-$target.txt"
             gzip -dc "docs/notices/rust-$target.txt.gz" | cmp - "$RUNNER_TEMP/rust-$target.txt"
           done
+      - name: Exercise installed player with the keyboard
+        run: |
           xvfb-run -a dbus-run-session -- bash -euc '
-            /usr/bin/orphetune &
-            app=$!
-            trap "kill $app 2>/dev/null || true" EXIT
-            timeout 45 xdotool search --sync --onlyvisible --pid "$app" --name "^Orphetune$"
+            openbox &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            pulseaudio --start --exit-idle-time=-1
+            export GTK_A11Y=1
+            /usr/bin/python3 scripts/test-ubuntu-player-keys.py /usr/bin/orphetune
           '
