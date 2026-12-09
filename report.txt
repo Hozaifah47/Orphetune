@@ -242,3 +242,6 @@ Verified the previous checkpoint 47f6430 on all three hosted platforms. The SQLi
 
 Phase 14 — Ubuntu desktop shortcut and speaker routing
 Updated the shortcut installation to the tested SQLite build, including its bundled helper and notices. Using an isolated profile, verified a 733 Hz MP3 on the active built-in speaker route from the installed app. Measurement details are in docs/AUDIO_ENGINE.md. Physical listening and switching to headphones or Bluetooth remain open.
+
+Phase 14 — Installed Ubuntu keyboard controls
+Ran scripts/test-ubuntu-player-keys.py against the desktop shortcut executable in an isolated X11 profile with a silent MP3. Enter started playback, Space paused it, and the accessibility-reported position held during pause. Home reset the position, Right advanced five seconds, Page Up advanced ten more and Left moved back five. The volume slider responded to Home, End, Right and Page Up. Tab moved from Volume to Open queue and Shift+Tab returned to Volume. The test requires an active X11 session, xdotool, FFmpeg and Python GI with AT-SPI. This covers the tested HUD controls. Screen-reader speech and other desktop platforms remain unverified.
