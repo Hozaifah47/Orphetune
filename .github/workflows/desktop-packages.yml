@@ -53,6 +53,7 @@ jobs:
           policy='(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local"))'
           sandbox-exec -p "$policy" "$app/Contents/MacOS/yt-dlp" --version
           sandbox-exec -p "$policy" /bin/bash scripts/check-macos-ffmpeg "$app/Contents/MacOS/ffmpeg"
+          sandbox-exec -p "$policy" /usr/bin/python3 scripts/test-ffmpeg-media.py "$app/Contents/MacOS/ffmpeg"
           sandbox-exec -p "$policy" "$app/Contents/MacOS/orphetune" &
           app_pid=$!
           trap 'kill "$app_pid" 2>/dev/null || true' EXIT
