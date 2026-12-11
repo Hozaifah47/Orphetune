@@ -95,6 +95,27 @@ function updateMediaSession(track: TrackRow | null) {
   });
 }
 
+function saveIntro(track: TrackRow, seconds: number) {
+  return persistSetting("intro_" + track.id, JSON.stringify({
+    seconds, size: track.size, mtime: track.mtime, durationMs: track.duration_ms,
+  }));
+}
+
+function readIntro(track: TrackRow, raw: string | null) {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    const legacy = typeof value === "number";
+    if (!legacy && (value?.size !== track.size || value?.mtime !== track.mtime ||
+        value?.durationMs !== track.duration_ms)) return null;
+    const seconds = legacy ? value : value.seconds;
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds >= track.duration_ms / 1000) return null;
+    return { seconds: seconds as number, legacy };
+  } catch {
+    return null;
+  }
+}
+
 const pendingSettings = new Map<string, string>();
 let savingSettings = false;
 
@@ -287,12 +308,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (request !== playbackRequest) return;
       const key = "intro_" + track.id;
       const marker = track.id < 0 ? null : await Promise.resolve(getSetting(key)).catch(() => null);
-      let saved = Number(marker);
+      if (request !== playbackRequest) return;
+      const cached = readIntro(track, marker);
+      let saved = cached?.seconds ?? 0;
+      if (cached?.legacy) void saveIntro(track, saved);
       const videoId = track.id >= 0 && track.path.match(/\[([A-Za-z0-9_-]{11})\]\.[a-z0-9]+$/i)?.[1];
-      if (!useNetwork.getState().offline && marker == null && videoId && request === playbackRequest) {
+      if (!useNetwork.getState().offline && cached == null && videoId) {
         saved = await invoke<number>("lookup_intro", { videoId, duration: track.duration_ms / 1000 }).catch(() => 0);
         if (saved > 0 && saved < track.duration_ms / 1000 && request === playbackRequest) {
-          void persistSetting(key, String(saved));
+          void saveIntro(track, saved);
         }
       }
       if (request !== playbackRequest) return;
@@ -460,7 +484,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { currentTrack, duration } = get();
     if (!currentTrack || !Number.isFinite(seconds) || seconds < 0 || seconds >= duration) return;
     set({ introEnd: seconds });
-    void persistSetting("intro_" + currentTrack.id, String(seconds));
+    void saveIntro(currentTrack, seconds);
   },
   seek: (seconds: number) => {
     if (!Number.isFinite(seconds) || !get().currentTrack) return;

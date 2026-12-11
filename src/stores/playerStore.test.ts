@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
-import { getAllTracks, setSetting } from "@/services/db";
+import { getAllTracks, getSetting, setSetting } from "@/services/db";
 import { audioEngine } from "@/services/audioEngine";
 import { usePlayerStore } from "./playerStore";
 import type { TrackRow } from "@/services/db";
@@ -91,6 +91,24 @@ it.each([
   await usePlayerStore.getState().playTrack(track);
   expect(invoke).toHaveBeenCalledWith("lookup_intro", {videoId: "abcdefghijk", duration: 6});
   expect(audioEngine.loadAndPlay).toHaveBeenCalledWith(track.path, expected);
-  if (expected) expect(setSetting).toHaveBeenCalledWith("intro_1", String(expected));
+  if (expected) expect(setSetting).toHaveBeenCalledWith("intro_1", JSON.stringify({seconds: expected, size: 1, mtime: 0, durationMs: 6000}));
   else expect(setSetting).not.toHaveBeenCalledWith("intro_1", expect.anything());
+});
+
+it.each([
+  ["unchanged file", {seconds: 2, size: 1, mtime: 0, durationMs: 6000}, 2, false],
+  ["replacement with the same duration", {seconds: 2, size: 1, mtime: 1, durationMs: 6000}, 0, true],
+  ["manual reset", {seconds: 0, size: 1, mtime: 0, durationMs: 6000}, 0, false],
+  ["legacy marker", 2, 2, false],
+] as const)("handles the saved skip for %s", async (_, marker, start, lookup) => {
+  const track = {...first, path: "/music/First [abcdefghijk].flac"};
+  vi.mocked(getSetting).mockResolvedValue(JSON.stringify(marker));
+  await usePlayerStore.getState().playTrack(track);
+  expect(audioEngine.loadAndPlay).toHaveBeenCalledWith(track.path, start);
+  expect(vi.mocked(invoke).mock.calls.some(([command]) => command === "lookup_intro")).toBe(lookup);
+  if (typeof marker === "number") {
+    expect(setSetting).toHaveBeenCalledWith("intro_1", JSON.stringify({
+      seconds: marker, size: track.size, mtime: track.mtime, durationMs: track.duration_ms,
+    }));
+  }
 });
