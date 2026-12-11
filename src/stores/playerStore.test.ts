@@ -83,7 +83,6 @@ it("offers a library action when Play is pressed with no songs", async () => {
 
 it.each([
   ["flac", 2, 2],
-  ["opus", 0, 0],
   ["mp3", 7, 0],
 ])("starts a downloaded %s at its valid intro marker", async (extension, marker, expected) => {
   const track = {...first, path: `/music/First [abcdefghijk].${extension}`};
@@ -111,4 +110,38 @@ it.each([
       seconds: marker, size: track.size, mtime: track.mtime, durationMs: track.duration_ms,
     }));
   }
+});
+
+it("reuses a confirmed missing intro until it expires, then picks up a new marker", async () => {
+  const track = {...first, path: "/music/First [abcdefghijk].opus"};
+  const settings = new Map<string, string>();
+  vi.mocked(setSetting).mockImplementation(async (key, value) => { settings.set(key, value); });
+  vi.mocked(getSetting).mockImplementation(async key => settings.get(key) ?? null);
+  const lookup = vi.fn().mockReturnValueOnce(0).mockReturnValueOnce(2);
+  vi.mocked(invoke).mockImplementation(async command => command === "lookup_intro" ? lookup() : null);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+  try {
+    await usePlayerStore.getState().playTrack(track);
+    clock.mockReturnValue(1000 + 86_400_000 - 1);
+    await usePlayerStore.getState().playTrack(track);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(track.path, 0);
+    clock.mockReturnValue(1000 + 86_400_000);
+    await usePlayerStore.getState().playTrack(track);
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(track.path, 2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("plays from the start after a lookup failure and retries on the next play", async () => {
+  const track = {...first, path: "/music/First [abcdefghijk].opus"};
+  const lookup = vi.fn().mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(2);
+  vi.mocked(invoke).mockImplementation(async command => command === "lookup_intro" ? lookup() : null);
+  await usePlayerStore.getState().playTrack(track);
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(track.path, 0);
+  expect(setSetting).not.toHaveBeenCalledWith("intro_1", expect.anything());
+  await usePlayerStore.getState().playTrack(track);
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(track.path, 2);
 });

@@ -95,9 +95,11 @@ function updateMediaSession(track: TrackRow | null) {
   });
 }
 
-function saveIntro(track: TrackRow, seconds: number) {
+const missingIntroTtlMs = 24 * 60 * 60 * 1000;
+
+function saveIntro(track: TrackRow, seconds: number, expiresAt?: number) {
   return persistSetting("intro_" + track.id, JSON.stringify({
-    seconds, size: track.size, mtime: track.mtime, durationMs: track.duration_ms,
+    seconds, size: track.size, mtime: track.mtime, durationMs: track.duration_ms, expiresAt,
   }));
 }
 
@@ -108,6 +110,8 @@ function readIntro(track: TrackRow, raw: string | null) {
     const legacy = typeof value === "number";
     if (!legacy && (value?.size !== track.size || value?.mtime !== track.mtime ||
         value?.durationMs !== track.duration_ms)) return null;
+    if (!legacy && value.expiresAt !== undefined &&
+        (!Number.isFinite(value.expiresAt) || value.expiresAt <= Date.now())) return null;
     const seconds = legacy ? value : value.seconds;
     if (!Number.isFinite(seconds) || seconds < 0 || seconds >= track.duration_ms / 1000) return null;
     return { seconds: seconds as number, legacy };
@@ -314,8 +318,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (cached?.legacy) void saveIntro(track, saved);
       const videoId = track.id >= 0 && track.path.match(/\[([A-Za-z0-9_-]{11})\]\.[a-z0-9]+$/i)?.[1];
       if (!useNetwork.getState().offline && cached == null && videoId) {
-        saved = await invoke<number>("lookup_intro", { videoId, duration: track.duration_ms / 1000 }).catch(() => 0);
-        if (saved > 0 && saved < track.duration_ms / 1000 && request === playbackRequest) {
+        const result = await invoke<number>("lookup_intro", { videoId, duration: track.duration_ms / 1000 }).catch(() => null);
+        if (request !== playbackRequest) return;
+        if (result === 0) {
+          void saveIntro(track, 0, Date.now() + missingIntroTtlMs);
+        } else if (result !== null && result > 0 && result < track.duration_ms / 1000) {
+          saved = result;
           void saveIntro(track, saved);
         }
       }
