@@ -249,3 +249,6 @@ Ubuntu packaging CI now runs the keyboard regression on /usr/bin/orphetune after
 
 Phase 14 — macOS packaged media processing
 Commit aad44c8 explicitly enables zlib for PNG support in the macOS FFmpeg build. The relocated app bundle passed the shared media regression on macOS 15 with Homebrew paths blocked. Removing the first second of a generated WAV produced the expected PCM byte sequence. A generated MP3 retained its title and attached PNG pixels and decoded successfully. This check covers trimming at a known timestamp. Automatic identification of an ad is a separate operation. Windows installation and playback, and Ubuntu clean installation and keyboard playback, also passed on the same commit.
+
+Phase 14 — Ubuntu launch and library instructions
+Updated README.md with first launch, Debian build and installation, offline search, online downloads, lyrics and regression commands. Rebuilt Orphetune_0.1.0_amd64.deb from the locked frontend dependencies. Its desktop entry launches orphetune and the archive contains the executable in /usr/bin. Apt's local installation simulation selected only Orphetune. The extracted executable passed keyboard playback, pause, volume and seeking checks in a disposable profile. GStreamer's scanner emitted a video-format warning during startup. All 41 frontend and 12 native tests passed, including live lyrics lookup.

@@ -1,12 +1,41 @@
 # Orphetune
 
-A local-first desktop music player built with Tauri v2, React 18, Vite, and Rust. Features a Cyberpunk Terminal HUD design system, Web Audio API engine with a 3-band geometric equalizer, SQLite metadata caching, in-app music discovery, and synced terminal lyrics.
+Orphetune is a local-first desktop music player built with Tauri, React and Rust. It keeps your library and playlists in SQLite and offers online discovery, downloads, an equalizer and interactive lyrics.
 
----
+## Run on Ubuntu
+
+If Orphetune is already installed, open **Orphetune** from the applications menu. On first launch, select **Home → Choose music folder**, choose your music directory and select a track to play it.
+
+To build an installable package from this checkout on Ubuntu 24.04 amd64, use Node.js 22 with npm, a current stable Rust toolchain and the native build dependencies below. Run these commands from the repository root.
+
+```bash
+sudo apt update
+sudo apt install build-essential pkg-config curl libssl-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev ffmpeg
+npm ci
+bash scripts/fetch-sidecars
+npm run tauri build -- --bundles deb
+sudo apt install ./src-tauri/target/release/bundle/deb/Orphetune_0.1.0_amd64.deb
+```
+
+The Debian package installs an applications-menu entry. You can also launch it from a terminal with `/usr/bin/orphetune`. For a development window with live frontend updates, run `npm run tauri dev` after fetching the helpers.
+
+## Search, downloads and lyrics
+
+Press **Ctrl+F** to focus the header search. Typing searches your local library offline. Press **Enter** for the full results view, then choose **Search online** to discover tracks through yt-dlp.
+
+Choose **Download** on a result you have permission to save. Select a music folder if prompted. The result shows transfer progress when the provider reports it, followed by processing and the saved path. Choose **Open Downloads** to see the track in the persistent Downloads playlist.
+
+During playback, open **Lyrics** and select a timed line to play from that point. **Estimated timing** identifies approximate alignment. For supported scripts, **Romanized** displays the original words in Latin letters.
+
+## Manage your library
+
+In **Home → Songs**, select one or more tracks and choose **Edit metadata**. You can change the title, artist, album, genre, disc and track numbers, or artwork. Batch edits apply only the fields you fill in. **Use original tags** restores the scanned values. Edits live in Orphetune’s catalog and can be included in a library backup.
+
+Open **Settings → Music library → Add folder** to include another music folder. **Rescan library** checks every selected folder. The first folder is the download destination until you choose **Use for downloads** beside another folder. Removing a folder asks for confirmation and restarts the player. Its files and saved playlist entries are kept.
 
 ## Updating the Pinned yt-dlp & ffmpeg Sidecars
 
-Orphetune uses `yt-dlp` and `ffmpeg` as external sidecars for in-app web music discovery and direct local MP3 downloading. Sidecar binaries are named according to Tauri's target-triple convention:
+Orphetune uses `yt-dlp` and `ffmpeg` for online discovery and download processing. On macOS and Windows the prepared helpers use these filenames:
 ```
 src-tauri/binaries/yt-dlp-<target-triple>[.exe]
 src-tauri/binaries/ffmpeg-<target-triple>[.exe]
@@ -14,48 +43,18 @@ src-tauri/binaries/ffmpeg-<target-triple>[.exe]
 
 ### Install or update
 
-Run `bash scripts/fetch-sidecars` in the repository root. The script verifies yt-dlp against the platform-specific SHA-256 digest from its pinned release and atomically replaces stale copies. Maintainers updating the pin must update the release tag and all four asset digests together. On Linux the package installs its pinned provider as `orphetune-yt-dlp` and uses `/usr/bin/ffmpeg` from the distribution. On macOS the script fetches checksum-pinned FFmpeg and LAME source archives and builds the helper with static codec libraries. It checks the linked libraries and tests MP3 and M4A encoding and decoding before caching the executable. The macOS bundle includes both source archives and the build script under `Contents/Resources/notices/ffmpeg`. Build with Xcode Command Line Tools installed. Windows builds use an MSYS2 UCRT64 shell with GCC, NASM, pkgconf, make, Perl and the archive tools listed in the desktop workflow. The Windows package includes the pinned FFmpeg, LAME and zlib source archives and the build script under `notices/ffmpeg`. A distributable FFmpeg build and its licensing notices require separate verification on each target.
+Run `bash scripts/fetch-sidecars` in the repository root. The script verifies yt-dlp against the platform-specific SHA-256 digest from its pinned release and atomically replaces stale copies. Maintainers updating the pin must update the release tag and all four asset digests together. On Linux the package installs its pinned provider as `orphetune-yt-dlp` and uses `/usr/bin/ffmpeg` from the distribution. On macOS the script fetches checksum-pinned FFmpeg and LAME source archives and builds the helper with static codec libraries. It checks the linked libraries and tests MP3 and M4A encoding and decoding before caching the executable. The macOS bundle includes both source archives and the build script under `Contents/Resources/notices/ffmpeg`. Build with Xcode Command Line Tools installed. Windows builds use an MSYS2 UCRT64 shell with GCC, NASM, pkgconf, make, Perl and the archive tools listed in the [desktop package workflow](.github/workflows/desktop-packages.yml). The Windows package includes the pinned FFmpeg, LAME and zlib source archives and the build script under `notices/ffmpeg`. A distributable FFmpeg build and its licensing notices require separate verification on each target.
 
 The bundled yt-dlp executables include third-party components. When changing the pin, copy the new tag’s `LICENSE` and `THIRD_PARTY_LICENSES.txt` into `docs/notices/yt-dlp/` and verify the notices against the selected binaries. Upstream describes the combined executable as GPLv3+. [yt-dlp 2026.11.23 licensing](https://github.com/yt-dlp/yt-dlp/blob/2026.11.23/README.md#licensing)
 
-### Manual Update
+## Development checks
 
-You can also manually place binaries in `src-tauri/binaries/`:
-- **Linux (x86_64)**: `orphetune-yt-dlp-x86_64-unknown-linux-gnu`
-- **Linux (aarch64)**: `orphetune-yt-dlp-aarch64-unknown-linux-gnu`
-- **macOS (Apple Silicon)**: `yt-dlp-aarch64-apple-darwin`, `ffmpeg-aarch64-apple-darwin`
-- **macOS (Intel)**: `yt-dlp-x86_64-apple-darwin`, `ffmpeg-x86_64-apple-darwin`
-- **Windows (x64)**: `yt-dlp-x86_64-pc-windows-msvc.exe`, `ffmpeg-x86_64-pc-windows-msvc.exe`
-
-Ensure the binary has executable permissions (`chmod +x`).
-
-Sidecar binaries are ignored in version control (`.gitignore` covers `src-tauri/binaries/*`).
-
----
-
-## Development
+After installing dependencies and fetching the media helpers, run:
 
 ```bash
-# Install frontend dependencies
-npm ci
-
-# Fetch sidecar binaries for host architecture
-bash scripts/fetch-sidecars
-
-# Run in development mode
-npm run tauri dev
-
-# Type check and build
-npx tsc --noEmit
+npm test
 npm run build
-cd src-tauri && cargo check
+cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
-
-## Downloading music
-
-In **Home → Songs**, select one or more tracks and choose **Edit metadata**. You can change the title, artist, album, genre, disc and track numbers, or artwork. Batch edits apply only the fields you fill in. **Use original tags** restores the scanned values. Edits live in Orphetune’s catalog and can be included in a library backup.
-
-Open **Settings → Music library → Add folder** to include another music folder. **Rescan library** checks every selected folder. The first folder is the download destination until you choose **Use for downloads** beside another folder. Removing a folder asks for confirmation and restarts the player. Its files and saved playlist entries are kept.
-
-In Search, enter a title, choose Search Web, and select Download on a result you have permission to save. Choose a music library folder when prompted. The row reports transfer progress and MP3 processing, then shows the file path and an Open Downloads button. The Downloads playlist is also available from Playlists after restarting. A failed transfer shows its error on the result and can be retried.
+The frontend build includes TypeScript checking. The native suite skips the live lyrics lookup by default. To include it, add `-- --include-ignored` to the Cargo command.
