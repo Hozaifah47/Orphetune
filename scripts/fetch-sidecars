@@ -74,14 +74,23 @@ checksum() {
     fi
 }
 
-if [[ ! -f "$YTDLP_DEST" ]] || [[ "$(checksum "$YTDLP_DEST")" != "$digest" ]]; then
-    temp="$(mktemp "$BIN_DIR/.yt-dlp.XXXXXXXX")"
+fetch_release_asset() (
+    local name=$1 destination=$2 expected=$3 temp
+    if [[ -f "$destination" ]] && [[ "$(checksum "$destination")" == "$expected" ]]; then
+        return
+    fi
+    temp=$(mktemp "$BIN_DIR/.yt-dlp.XXXXXXXX")
     trap 'rm -f "$temp"' EXIT
-    curl --fail --location --retry 2 --max-time 180         "https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/${asset}" -o "$temp"
-    [[ "$(checksum "$temp")" == "$digest" ]] || { echo "yt-dlp checksum mismatch" >&2; exit 1; }
-    chmod 755 "$temp"
-    mv -f "$temp" "$YTDLP_DEST"
-fi
+    curl --fail --location --retry 2 --max-time 180 \
+        "https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/${name}" -o "$temp"
+    [[ "$(checksum "$temp")" == "$expected" ]] || { echo "$name checksum mismatch" >&2; exit 1; }
+    chmod "$4" "$temp"
+    mv -f "$temp" "$destination"
+)
+
+fetch_release_asset "$asset" "$YTDLP_DEST" "$digest" 755
+fetch_release_asset yt-dlp.tar.gz "$BIN_DIR/yt-dlp.tar.gz" \
+    8f757547e94c723415fd82bb5da857d8e1b24be2e34218890dfaac134907723e 644
 
 if [[ "$TARGET_TRIPLE" == *-linux-* ]]; then
     [[ -x /usr/bin/ffmpeg ]] || { echo "Install the ffmpeg package." >&2; exit 1; }

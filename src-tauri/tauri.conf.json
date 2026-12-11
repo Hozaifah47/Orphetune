@@ -44,6 +44,7 @@
       }
     },
     "resources": {
+      "binaries/yt-dlp.tar.gz": "notices/yt-dlp/yt-dlp.tar.gz",
       "../docs/notices/yt-dlp/LICENSE": "notices/yt-dlp/LICENSE",
       "../docs/notices/yt-dlp/THIRD_PARTY_LICENSES.txt": "notices/yt-dlp/THIRD_PARTY_LICENSES.txt",
       "../node_modules/@fontsource/ibm-plex-sans/LICENSE": "notices/IBM-Plex-Sans.txt",

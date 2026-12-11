@@ -44,6 +44,7 @@ jobs:
             name="rust-$arch-apple-darwin.txt.gz"
             cmp "docs/notices/$name" "$app/Contents/Resources/notices/$name"
           done
+          cmp src-tauri/binaries/yt-dlp.tar.gz "$app/Contents/Resources/notices/yt-dlp/yt-dlp.tar.gz"
           cmp node_modules/react/LICENSE "$app/Contents/Resources/notices/javascript/react/LICENSE"
           for name in ffmpeg-9.1.tar.xz lame-4.0.tar.gz; do
             cmp "src-tauri/binaries/ffmpeg-source/$name" "$app/Contents/Resources/notices/ffmpeg/$name"
@@ -71,7 +72,7 @@ jobs:
           $install = Start-Process $installer.FullName -ArgumentList "/S","/D=$dir" -PassThru -Wait
           if ($install.ExitCode) { throw "Installer exited $($install.ExitCode)" }
           $notice = 'rust-x86_64-pc-windows-msvc.txt.gz'
-          foreach ($pair in @(@("docs/notices/$notice","$dir/notices/$notice"), @("node_modules/react/LICENSE","$dir/notices/javascript/react/LICENSE"))) {
+          foreach ($pair in @(@("src-tauri/binaries/yt-dlp.tar.gz","$dir/notices/yt-dlp/yt-dlp.tar.gz"), @("docs/notices/$notice","$dir/notices/$notice"), @("node_modules/react/LICENSE","$dir/notices/javascript/react/LICENSE"))) {
             if ((Get-FileHash $pair[0]).Hash -ne (Get-FileHash $pair[1]).Hash) { throw "Notice differs: $($pair[1])" }
           }
           foreach ($record in @('version','license')) {
