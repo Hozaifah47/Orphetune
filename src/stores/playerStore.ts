@@ -288,10 +288,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const key = "intro_" + track.id;
       const marker = track.id < 0 ? null : await Promise.resolve(getSetting(key)).catch(() => null);
       let saved = Number(marker);
-      const videoId = track.path.match(/\[([A-Za-z0-9_-]{11})\]\.(?:mp3|m4a)$/i)?.[1];
+      const videoId = track.id >= 0 && track.path.match(/\[([A-Za-z0-9_-]{11})\]\.[a-z0-9]+$/i)?.[1];
       if (!useNetwork.getState().offline && marker == null && videoId && request === playbackRequest) {
         saved = await invoke<number>("lookup_intro", { videoId, duration: track.duration_ms / 1000 }).catch(() => 0);
-        if (saved > 0) void persistSetting(key, String(saved));
+        if (saved > 0 && saved < track.duration_ms / 1000 && request === playbackRequest) {
+          void persistSetting(key, String(saved));
+        }
       }
       if (request !== playbackRequest) return;
       const introEnd = saved > 0 && saved < track.duration_ms / 1000 ? saved : 0;

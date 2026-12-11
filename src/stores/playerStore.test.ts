@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
-import { getAllTracks } from "@/services/db";
+import { getAllTracks, setSetting } from "@/services/db";
 import { audioEngine } from "@/services/audioEngine";
 import { usePlayerStore } from "./playerStore";
 import type { TrackRow } from "@/services/db";
@@ -79,4 +79,18 @@ it("offers a library action when Play is pressed with no songs", async () => {
   vi.mocked(getAllTracks).mockResolvedValue([]);
   await usePlayerStore.getState().togglePlay();
   expect(usePlayerStore.getState().playbackNotice).toContain("Choose a music folder");
+});
+
+it.each([
+  ["flac", 2, 2],
+  ["opus", 0, 0],
+  ["mp3", 7, 0],
+])("starts a downloaded %s at its valid intro marker", async (extension, marker, expected) => {
+  const track = {...first, path: `/music/First [abcdefghijk].${extension}`};
+  vi.mocked(invoke).mockImplementation(async command => command === "lookup_intro" ? marker : null);
+  await usePlayerStore.getState().playTrack(track);
+  expect(invoke).toHaveBeenCalledWith("lookup_intro", {videoId: "abcdefghijk", duration: 6});
+  expect(audioEngine.loadAndPlay).toHaveBeenCalledWith(track.path, expected);
+  if (expected) expect(setSetting).toHaveBeenCalledWith("intro_1", String(expected));
+  else expect(setSetting).not.toHaveBeenCalledWith("intro_1", expect.anything());
 });
