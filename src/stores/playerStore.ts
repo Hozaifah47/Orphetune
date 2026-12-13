@@ -318,6 +318,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (cached?.legacy) void saveIntro(track, saved);
       const videoId = track.id >= 0 && track.path.match(/\[([A-Za-z0-9_-]{11})\]\.[a-z0-9]+$/i)?.[1];
       if (!useNetwork.getState().offline && cached == null && videoId) {
+        set({ playbackNotice: "Checking for a reported intro ad…" });
         const result = await invoke<number>("lookup_intro", { videoId, duration: track.duration_ms / 1000 }).catch(() => null);
         if (request !== playbackRequest) return;
         if (result === 0) {
@@ -329,11 +330,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       }
       if (request !== playbackRequest) return;
       const introEnd = saved > 0 && saved < track.duration_ms / 1000 ? saved : 0;
-      set({ introEnd });
+      set({ introEnd, playbackNotice: null });
       await loadGainTags();
       if (request !== playbackRequest) return;
       const start = startSeconds !== undefined && Number.isFinite(startSeconds)
-        ? Math.max(0, Math.min(startSeconds, track.duration_ms / 1000)) : introEnd;
+        ? Math.max(introEnd, Math.min(startSeconds, track.duration_ms / 1000)) : introEnd;
       await audioEngine.loadAndPlay(url ?? convertFileSrc(track.path), start);
       if (request !== playbackRequest) return;
       loadedTrack = get().currentTrack;
@@ -441,7 +442,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   pause: () => {
     ++playbackRequest;
     audioEngine.pause();
-    set({ isPlaying: false });
+    set({ isPlaying: false, playbackNotice: null });
   },
 
   next: async () => {

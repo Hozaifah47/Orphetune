@@ -19,6 +19,7 @@ class AudioEngine {
   private volume = 0.8;
   private eq = readEq(null);
   private sourceRevision = 0;
+  private pendingStart: AbortController | null = null;
 
   private onErrorCallback: ((err: Error | MediaError | null) => void) | null = null;
   private onEndedCallback: (() => void) | null = null;
@@ -114,9 +115,39 @@ class AudioEngine {
     const revision = ++this.sourceRevision;
     await this.ensureContext();
     if (!this.audio || revision !== this.sourceRevision) return;
-    this.audio.src = src;
-    if (start > 0) this.audio.currentTime = start;
-    await this.audio.play();
+    const audio = this.audio;
+    this.pendingStart?.abort();
+    audio.src = src;
+    if (start > 0) {
+      const controller = new AbortController();
+      this.pendingStart = controller;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const options = { signal: controller.signal };
+          const timer = window.setTimeout(() => reject(new Error("Timed out seeking to the playback start")), 15000);
+          controller.signal.addEventListener("abort", () => {
+            window.clearTimeout(timer);
+            resolve();
+          }, { once: true });
+          audio.addEventListener("error", () => reject(new Error("Could not load audio")), options);
+          audio.addEventListener("loadedmetadata", () => {
+            try {
+              audio.currentTime = start;
+            } catch (error) {
+              reject(error);
+            }
+          }, { ...options, once: true });
+          audio.addEventListener("seeked", () => {
+            if (!audio.seeking && audio.currentTime >= start - 0.05) resolve();
+          }, options);
+          audio.load();
+        });
+      } finally {
+        controller.abort();
+        if (this.pendingStart === controller) this.pendingStart = null;
+      }
+    }
+    if (revision === this.sourceRevision) await audio.play();
   }
 
   public async play(): Promise<void> {
@@ -129,6 +160,7 @@ class AudioEngine {
 
   public pause(): void {
     ++this.sourceRevision;
+    this.pendingStart?.abort();
     if (this.audio) {
       this.audio.pause();
     }

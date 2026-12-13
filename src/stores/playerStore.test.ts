@@ -145,3 +145,17 @@ it("plays from the start after a lookup failure and retries on the next play", a
   await usePlayerStore.getState().playTrack(track);
   expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(track.path, 2);
 });
+
+it("waits for the ad check even when an explicit start lies inside the intro", async () => {
+  const track = {...first, path: "/music/First [abcdefghijk].opus"};
+  let complete!: (seconds: number) => void;
+  const lookup = new Promise<number>(resolve => { complete = resolve; });
+  vi.mocked(invoke).mockImplementation(async command => command === "lookup_intro" ? lookup : null);
+  const pending = usePlayerStore.getState().playTrack(track, undefined, false, 0);
+  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("lookup_intro", expect.anything()));
+  expect(audioEngine.loadAndPlay).not.toHaveBeenCalled();
+  complete(2);
+  await pending;
+  expect(audioEngine.loadAndPlay).toHaveBeenCalledWith(track.path, 2);
+  expect(usePlayerStore.getState().playbackNotice).toBeNull();
+});
