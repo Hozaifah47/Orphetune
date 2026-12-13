@@ -264,3 +264,6 @@ Saved intro markers now include scanned file size, modification time and duratio
 
 Phase 14 — Replaying songs without a matching intro
 A successful lookup with no matching leading segment is now cached for 24 hours for that scanned file. Replaying the song during that period starts from the beginning without another service request. Playback checks again after expiry. Network failures leave the lookup eligible for retry on the next play, and a user's manual reset has no expiry. All 49 frontend tests and the Ubuntu desktop release build passed. Two online launches with a disposable FLAC library retained the same expiry in SQLite. The Ubuntu shortcut executable was updated.
+
+Phase 14 — Downloader Python source index
+Verified 17 Python source archives against the default, linux, curl-cffi and macos-curl_cffi requirement hashes and the uv.lock sizes and digests at yt-dlp revision 696c0673e9e06bf50514a11e6796644771ce330e. PYTHON-SOURCES.txt lists versions, source URLs, hashes and the requirement files that reference each package. Conditional dependencies are included. The rebuilt Debian package contained an exact copy of the index, and the local Ubuntu installation now includes it. This verification covers the referenced source distributions. Native libraries in wheels, the interpreter and the executable build tools still need source review.
