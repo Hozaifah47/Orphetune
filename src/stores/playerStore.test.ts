@@ -42,6 +42,7 @@ it("stops when all files fail even under repeat all", async () => {
   await vi.waitFor(() => expect(audioEngine.loadAndPlay).toHaveBeenCalledTimes(2));
   expect(usePlayerStore.getState().isPlaying).toBe(false);
   expect(usePlayerStore.getState().currentIndex).toBe(1);
+  expect(usePlayerStore.getState().isStarting).toBe(false);
 });
 
 it("resumes the newly selected track if paused before its URL arrives", async () => {
@@ -78,6 +79,7 @@ it("starts the last played library song when Play is pressed after launch", asyn
 it("offers a library action when Play is pressed with no songs", async () => {
   vi.mocked(getAllTracks).mockResolvedValue([]);
   await usePlayerStore.getState().togglePlay();
+  expect(usePlayerStore.getState().isStarting).toBe(false);
   expect(usePlayerStore.getState().playbackNotice).toContain("Choose a music folder");
 });
 
@@ -158,4 +160,39 @@ it("waits for the ad check even when an explicit start lies inside the intro", a
   await pending;
   expect(audioEngine.loadAndPlay).toHaveBeenCalledWith(track.path, 2);
   expect(usePlayerStore.getState().playbackNotice).toBeNull();
+});
+
+it.each(["cancel", "switch"])("ignores late intro results after %s", async action => {
+  const track = {...first, path: "/music/First [abcdefghijk].opus"};
+  let finish!: (seconds: number) => void;
+  const lookup = new Promise<number>(resolve => { finish = resolve; });
+  vi.mocked(invoke).mockImplementation(async command => command === "lookup_intro" ? lookup : null);
+  const player = usePlayerStore.getState();
+  const pending = player.playTrack(track);
+  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("lookup_intro", expect.anything()));
+  expect(usePlayerStore.getState().isStarting).toBe(true);
+  if (action === "cancel") await player.togglePlay();
+  else await player.playTrack(second);
+  finish(2);
+  await pending;
+  expect(usePlayerStore.getState().isStarting).toBe(false);
+  expect(usePlayerStore.getState().playbackNotice).toBeNull();
+  expect(audioEngine.loadAndPlay).not.toHaveBeenCalledWith(track.path, expect.anything());
+  expect(usePlayerStore.getState().isPlaying).toBe(action === "switch");
+});
+
+it("cancels while seeking without starting a second load", async () => {
+  let finish!: () => void;
+  vi.mocked(audioEngine.loadAndPlay).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  vi.mocked(getSetting).mockResolvedValue("2");
+  const player = usePlayerStore.getState();
+  const pending = player.playTrack(first);
+  await vi.waitFor(() => expect(audioEngine.loadAndPlay).toHaveBeenCalledWith(first.path, 2));
+  vi.mocked(audioEngine.pause).mockClear();
+  await player.togglePlay();
+  expect(audioEngine.pause).toHaveBeenCalledOnce();
+  finish();
+  await pending;
+  expect(audioEngine.loadAndPlay).toHaveBeenCalledOnce();
+  expect(usePlayerStore.getState()).toMatchObject({isPlaying: false, isStarting: false});
 });

@@ -17,6 +17,7 @@ interface PlayerState {
   currentIndex: number;
   currentTrack: TrackRow | null;
   isPlaying: boolean;
+  isStarting: boolean;
   playbackNotice: string | null;
   currentTime: number;
   duration: number;
@@ -174,6 +175,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   currentIndex: -1,
   currentTrack: null,
   isPlaying: false,
+  isStarting: false,
   playbackNotice: null,
   currentTime: 0,
   duration: 0,
@@ -297,6 +299,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       playbackNotice: null,
       introEnd: 0,
       isPlaying: false,
+      isStarting: true,
       currentTime: 0,
       duration: track.duration_ms / 1000,
     });
@@ -340,7 +343,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       loadedTrack = get().currentTrack;
       if (track.id >= 0) void useCollections.getState().played(track.id);
       failedPaths.clear();
-      set({ isPlaying: true });
+      set({ isPlaying: true, isStarting: false });
     } catch (e) {
       if (request !== playbackRequest) return;
       get().handleTrackError(
@@ -398,26 +401,28 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   togglePlay: async () => {
-    if (get().isPlaying) get().pause();
+    if (get().isPlaying || get().isStarting) get().pause();
     else await get().play();
   },
 
   play: async () => {
+    if (get().isStarting) return;
     const { currentTrack, queue, currentIndex } = get();
     if (!currentTrack) {
       const queued = queue[Math.max(0, currentIndex)];
       if (queued) return get().playTrack(queued);
       const request = ++playbackRequest;
+      set({ isStarting: true });
       try {
         const tracks = await getAllTracks();
         if (request !== playbackRequest) return;
         const recentId = useCollections.getState().recent[0];
         const first = tracks.find(track => track.id === recentId) ?? tracks[0];
         if (first) return get().setQueue([first, ...tracks.filter(track => track.id !== first.id)]);
-        set({ playbackNotice: "Choose a music folder or download a song to start playback." });
+        set({ isStarting: false, playbackNotice: "Choose a music folder or download a song to start playback." });
         useAppStore.getState().setView("library");
       } catch {
-        if (request === playbackRequest) set({ playbackNotice: "Could not load the music library." });
+        if (request === playbackRequest) set({ isStarting: false, playbackNotice: "Could not load the music library." });
       }
       return;
     }
@@ -427,10 +432,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return;
     }
     const request = ++playbackRequest;
+    set({ isStarting: true, isPlaying: false });
     try {
       await audioEngine.play();
       if (request !== playbackRequest) return;
-      set({ isPlaying: true });
+      set({ isPlaying: true, isStarting: false });
     } catch (e) {
       if (request !== playbackRequest) return;
       get().handleTrackError(
@@ -442,7 +448,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   pause: () => {
     ++playbackRequest;
     audioEngine.pause();
-    set({ isPlaying: false, playbackNotice: null });
+    set({ isPlaying: false, isStarting: false, playbackNotice: null });
   },
 
   next: async () => {

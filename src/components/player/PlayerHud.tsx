@@ -33,6 +33,7 @@ export function PlayerHud() {
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const liked = useCollections(s => !!currentTrack && s.liked.has(currentTrack.id));
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isStarting = usePlayerStore((s) => s.isStarting);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const next = usePlayerStore((s) => s.next);
   const previous = usePlayerStore((s) => s.previous);
@@ -122,10 +123,10 @@ export function PlayerHud() {
           {/* Play / Pause Button */}
           <button
             onClick={() => void togglePlay()}
-            aria-label={isPlaying ? "Pause" : "Play"}
+            aria-label={isStarting ? "Cancel playback start" : isPlaying ? "Pause" : "Play"}
             className="flex h-8 w-8 items-center justify-center bg-crimson text-white transition-fast hover:bg-bright-red hover:text-bg-dark"
           >
-            {isPlaying ? (
+            {isPlaying || isStarting ? (
               <Pause size={16} fill="currentColor" />
             ) : (
               <Play size={16} fill="currentColor" strokeWidth={1.5} />

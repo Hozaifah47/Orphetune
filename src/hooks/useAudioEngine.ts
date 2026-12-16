@@ -46,7 +46,7 @@ export function useAudioEngine() {
 
     if (isPlaying) {
       animFrameRef.current = requestAnimationFrame(tick);
-    } else {
+    } else if (!usePlayerStore.getState().isStarting) {
       // One sync when paused
       const cur = audioEngine.getCurrentTime();
       const dur = audioEngine.getDuration();
