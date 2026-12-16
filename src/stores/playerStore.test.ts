@@ -9,7 +9,7 @@ vi.mock("./collectionStore", () => ({useCollections: {getState: () => ({played: 
 vi.mock("@tauri-apps/api/core", () => ({invoke: vi.fn(), convertFileSrc: (p: string) => p}));
 vi.mock("@/services/db", () => ({getAllTracks: vi.fn(), getSetting: vi.fn(), setSetting: vi.fn()}));
 vi.mock("@/services/audioEngine", () => ({
-  audioEngine: {setGainTags: vi.fn(), pause: vi.fn(), loadAndPlay: vi.fn(), seek: vi.fn()},
+  audioEngine: {getCurrentTime: () => 0, setGainTags: vi.fn(), pause: vi.fn(), loadAndPlay: vi.fn(), seek: vi.fn()},
 }));
 
 const first: TrackRow = { id: 1, title: "First", artist: "Artist", album: "Album", path: "/first.wav", format: "wav", mtime: 0, size: 1, duration_ms: 6000, cover_path: null, track_no: null };
@@ -195,4 +195,17 @@ it("cancels while seeking without starting a second load", async () => {
   await pending;
   expect(audioEngine.loadAndPlay).toHaveBeenCalledOnce();
   expect(usePlayerStore.getState()).toMatchObject({isPlaying: false, isStarting: false});
+});
+
+it("restarts repeat-one through the intro check and ignores duplicate Play commands", async () => {
+  vi.mocked(getSetting).mockResolvedValue("2");
+  const player = usePlayerStore.getState();
+  usePlayerStore.setState({repeat:"one"});
+  await player.playTrack(first);
+  await player.play();
+  expect(audioEngine.loadAndPlay).toHaveBeenCalledOnce();
+  player.handleTrackEnded();
+  await vi.waitFor(() => expect(audioEngine.loadAndPlay).toHaveBeenCalledTimes(2));
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(first.path, 2);
+  expect(usePlayerStore.getState().isPlaying).toBe(true);
 });

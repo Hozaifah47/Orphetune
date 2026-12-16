@@ -1,4 +1,4 @@
-import { SettingsView } from "./SettingsView";
+import { lazy, Suspense } from "react";
 import { DiscoveryView } from "@/components/library/DiscoveryView";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { DownloadsView } from "@/components/search/DownloadsView";
@@ -9,6 +9,8 @@ import { LibraryView } from "@/components/library/LibraryView";
 import { SearchView } from "@/components/search/SearchView";
 import { PlaylistsView } from "@/components/library/PlaylistsView";
 import { LyricsView } from "@/components/lyrics/LyricsView";
+
+const SettingsView = lazy(() => import("./SettingsView").then(module => ({default: module.SettingsView})));
 
 function QueueView() {
   const tracks = usePlayerStore(s => s.queue);
@@ -42,7 +44,7 @@ export function MainView() {
           onClick={() => {if (v === "playlists") void selectPlaylist(null);useAppStore.getState().setView(v);}}>{label}</button>)}
       </nav>}
       {(currentView === "home" || currentView === "artists" || currentView === "songs" || currentView === "liked" || currentView === "recent") && <CollectionView key={currentView} view={currentView} />}
-      {currentView === "settings" && <SettingsView />}
+      {currentView === "settings" && <Suspense fallback={<p className="px-6">Loading settings…</p>}><SettingsView /></Suspense>}
       {currentView === "discover" && <DiscoveryView key={detail}/>}
       {currentView === "library" && <LibraryView />}
       {currentView === "downloads" && <DownloadsView />}

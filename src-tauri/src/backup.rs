@@ -42,6 +42,8 @@ struct Backup {
     playlists: Vec<Playlist>,
     favorites: Vec<String>,
     history: Vec<String>,
+    #[serde(default)]
+    sessions: Vec<(String, String, i64, i64, bool)>,
     lyrics: Vec<(String, String)>,
     #[serde(default)]
     metadata: Vec<(String, String)>,
@@ -98,6 +100,9 @@ async fn snapshot(pool: &SqlitePool, preferences: Preferences) -> Result<Backup,
     )
     .fetch_all(&mut *tx)
     .await?;
+    let sessions = sqlx::query_as("SELECT s.id,path,started_ms,listened_ms,completed FROM listening_sessions s JOIN tracks ON tracks.id=s.track_id ORDER BY started_ms")
+        .fetch_all(&mut *tx)
+        .await?;
     let lyrics = sqlx::query_as("SELECT path,value FROM tracks JOIN settings ON key='lyrics-edit-' || tracks.id WHERE value<>''").fetch_all(&mut *tx).await?;
     let settings = sqlx::query_as(
         "SELECT key,value FROM settings WHERE key IN (SELECT value FROM json_each(?))",
@@ -112,6 +117,7 @@ async fn snapshot(pool: &SqlitePool, preferences: Preferences) -> Result<Backup,
         playlists,
         favorites,
         history,
+        sessions,
         lyrics,
         settings,
         preferences,
@@ -166,6 +172,21 @@ async fn merge(pool: &SqlitePool, data: Backup, selection: Selection) -> Result<
         // Use negative sequence numbers so restored history precedes newer local plays.
         let ids: Vec<_> = data.history.into_iter().filter_map(&mut resolve).collect();
         sqlx::query("WITH imported AS (SELECT value AS id,key AS pos FROM json_each(?)), base AS MATERIALIZED (SELECT MIN(COALESCE(MIN(sequence),0),0)-(SELECT COUNT(*) FROM imported) AS start FROM recent_tracks) INSERT OR IGNORE INTO recent_tracks(sequence,track_id) SELECT start+pos,id FROM imported,base ORDER BY pos").bind(serde_json::json!(ids).to_string()).execute(&mut *tx).await.map_err(err)?;
+        for (id, path, started, listened, completed) in data.sessions {
+            if id.is_empty()
+                || id.len() > 64
+                || !(1..=253402300799999).contains(&started)
+                || listened <= 0
+                || listened > 864000000
+            {
+                return Err("Invalid listening session.".into());
+            }
+            if let Some(track) = resolve(path) {
+                sqlx::query("INSERT INTO listening_sessions(id,track_id,started_ms,listened_ms,completed) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING")
+                    .bind(id).bind(track).bind(started).bind(listened).bind(completed)
+                    .execute(&mut *tx).await.map_err(err)?;
+            }
+        }
     }
     if selection.metadata {
         for (path, edits) in data.metadata {
@@ -318,6 +339,7 @@ mod tests {
         INSERT INTO playlists(name) VALUES ('Ordered');
         INSERT INTO playlist_tracks(playlist_id,track_id,position) VALUES(1,2,0),(1,1,1);
         INSERT INTO recent_tracks(track_id) VALUES(2),(1);
+        INSERT INTO listening_sessions VALUES('play',2,100000,35000,1);
         INSERT INTO liked_tracks VALUES(3);
         INSERT INTO settings VALUES('lyrics-edit-1','edited'),('player_volume','0.3'),('library_path','/old');").execute(&src).await.unwrap();
         let dst = db().await;
@@ -367,6 +389,13 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(history, [30, 10, 20]);
+        let session: (i64, i64, i64, bool) = sqlx::query_as(
+            "SELECT track_id,started_ms,listened_ms,completed FROM listening_sessions",
+        )
+        .fetch_one(&dst)
+        .await
+        .unwrap();
+        assert_eq!(session, (20, 100000, 35000, true));
         let values: Vec<String> = sqlx::query_scalar("SELECT value FROM settings ORDER BY key")
             .fetch_all(&dst)
             .await

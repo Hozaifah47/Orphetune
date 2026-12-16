@@ -1,3 +1,11 @@
+# Release checks · 17 December 2026
+
+For current scope see [the roadmap](ROADMAP.md) and [the verification log](../report.txt). The November findings below describe the original checkout. Several have since been fixed, including the startup crash, unrestricted library access, and stale lyrics results.
+
+The Ubuntu workflow runs frontend tests, Rust formatting and strict Clippy, offline native tests, Debian packaging, worker cleanup, dependency and installation checks, and desktop playback against a disposable library. The desktop workflow independently exercises the Windows installer and macOS application. The live lyrics provider test is opt-in locally.
+
+The application remains unsigned. Platform testing and third-party distribution review are still in progress. No permanent project license has been selected.
+
 # Platform specification audit — 25 November 2026
 
 Baseline revision ad555c8 on stabilize. The older acceptance matrix below describes the inherited implementation. Later repairs and this audit supersede its historical failures.

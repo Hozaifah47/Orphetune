@@ -1,3 +1,4 @@
+import { listening } from "@/services/listening";
 import { useMediaDefaults } from "@/stores/mediaDefaults";
 import { useNetwork } from "@/stores/networkStore";
 import { readEq, type GainTags } from "@/services/equalizer";
@@ -223,6 +224,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
       // Hook up engine callbacks
       audioEngine.setCallbacks({
+        onProgress: position => {
+          if (get().isPlaying) listening.update(position);
+        },
         onEnded: () => {
           if (loadedTrack && loadedTrack === get().currentTrack) get().handleTrackEnded();
         },
@@ -271,6 +275,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   playTrack: async (track: TrackRow, newQueue?: TrackRow[], ordered = false, startSeconds?: number) => {
     const request = ++playbackRequest;
+    if (get().isPlaying) listening.update(audioEngine.getCurrentTime(), "pause");
+    void listening.discard();
     loadedTrack = null;
     audioEngine.pause();
     if (newQueue) failedPaths.clear();
@@ -341,7 +347,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       await audioEngine.loadAndPlay(url ?? convertFileSrc(track.path), start);
       if (request !== playbackRequest) return;
       loadedTrack = get().currentTrack;
-      if (track.id >= 0) void useCollections.getState().played(track.id);
+      if (track.id >= 0) {
+        const collections = useCollections.getState();
+        void collections.played(track.id);
+        if (collections.historyEnabled) listening.begin(track.id, get().duration - introEnd, start);
+      }
       failedPaths.clear();
       set({ isPlaying: true, isStarting: false });
     } catch (e) {
@@ -406,7 +416,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   play: async () => {
-    if (get().isStarting) return;
+    if (get().isStarting || get().isPlaying) return;
     const { currentTrack, queue, currentIndex } = get();
     if (!currentTrack) {
       const queued = queue[Math.max(0, currentIndex)];
@@ -434,6 +444,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const request = ++playbackRequest;
     set({ isStarting: true, isPlaying: false });
     try {
+      listening.resetPosition(audioEngine.getCurrentTime());
       await audioEngine.play();
       if (request !== playbackRequest) return;
       set({ isPlaying: true, isStarting: false });
@@ -447,6 +458,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   pause: () => {
     ++playbackRequest;
+    if (get().isPlaying) listening.update(audioEngine.getCurrentTime(), "pause");
     audioEngine.pause();
     set({ isPlaying: false, isStarting: false, playbackNotice: null });
   },
@@ -504,6 +516,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   seek: (seconds: number) => {
     if (!Number.isFinite(seconds) || !get().currentTrack) return;
     const position = Math.max(0, Math.min(seconds, get().duration));
+    if (get().isPlaying) listening.update(audioEngine.getCurrentTime());
+    listening.resetPosition(position);
     audioEngine.seek(position);
     set({ currentTime: position });
   },
@@ -579,10 +593,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   handleTrackEnded: () => {
-    const { repeat } = get();
-    if (repeat === "one") {
-      get().seek(get().introEnd);
-      void get().play();
+    listening.update(audioEngine.getCurrentTime(), "ended");
+    loadedTrack = null;
+    const { repeat, currentTrack } = get();
+    if (repeat === "one" && currentTrack) {
+      void get().playTrack(currentTrack);
     } else {
       void get().next();
     }

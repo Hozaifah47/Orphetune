@@ -13,10 +13,16 @@
 | 8 | Enhanced lyric timestamps and karaoke | Ubuntu checkpoint verified for word-timed playback, offline editing, import/export and display modes |
 | 9 | Advanced audio controls | Ubuntu EQ, normalization, headroom and transition measurements in AUDIO_ENGINE.md |
 | 10 | Local discovery and personalization | Ubuntu offline mixes, radio and smart-playlist checkpoint. Detailed listening signals follow in phase 11 |
-| 11 | Statistics and listening insights | Requires persisted history |
+| 11 | Statistics and listening insights | Local session timing, rankings, date ranges, recap export and privacy controls implemented. Ubuntu restart, clearing and disabled-history checks passed. |
 | 12 | Customization and portability | In progress. Settings, lyrics cache controls, M3U interchange, selective backup restore, multiple library folders, optional startup rescans, duplicate file review, catalog metadata editing, cache storage management, appearance/startup preferences, offline mode, automatic lyrics, download encoding, filename preferences and keyboard seeking verified on Ubuntu. Settings includes offline runtime diagnostics. Output routing is capability-dependent. Ubuntu system routing verified, physical-device and cross-platform acceptance pending |
 | 13 | Optional connected experience | Complete on packaged Ubuntu with Navidrome 0.65.0. Verified playlist sharing, server search, downloads, direct streaming, two-way playback handoff, server jukebox control and a second account appending to a public playlist with server-granted permissions. |
 | 14 | Production hardening and cross-platform packaging | In progress. Debian helper filename conflicts fixed and package contents verified. Clean Ubuntu 24.04 amd64 installation and installed desktop startup verified in CI. Hosted Windows NSIS installation, local MP3 playback and pause verified. Windows and macOS ship FFmpeg built from pinned sources. Relocated macOS bundle startup and MP3/M4A encoding and decoding verified with Homebrew paths blocked. Signing, notarization and physical-device acceptance remain open. |
+
+## Release scope
+
+The local player, library, acquisition and lyrics are the baseline. Statistics and connected features use optional local history and a compatible server respectively. Previously recorded recent songs have no dates or durations and are excluded from statistics.
+
+Stable distribution still needs platform signing, macOS notarization, physical output switching and listening checks, a project license decision, and completion of the bundled third-party source review. A passing package job covers only its automated checks. Experimental processing and additional synchronization targets remain optional.
 
 Baseline phases 0–5 precede expansion. Clean installations, migration safety, dependency checks and accessibility are release requirements. Synchronization and experimental audio processing require separate decisions.
 

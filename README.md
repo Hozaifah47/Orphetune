@@ -25,7 +25,17 @@ Press **Ctrl+F** to focus the header search. Typing searches your local library 
 
 Choose **Download** on a result you have permission to save. Select a music folder if prompted. The result shows transfer progress when the provider reports it, followed by processing and the saved path. Choose **Open Downloads** to see the track in the persistent Downloads playlist.
 
+For local files with a video ID in the download filename, Orphetune checks saved intro markers before playing. If no marker is saved and online access is enabled, it sends the video ID to SponsorBlock. The player waits up to two seconds for reported leading segments and checks them against the track duration. A missing report or unavailable service can leave an ad in the audio. Use **Skip intro to here** at the end of an unreported intro to save a start point for that file.
+
 During playback, open **Lyrics** and select a timed line to play from that point. **Estimated timing** identifies approximate alignment. For supported scripts, **Romanized** displays the original words in Latin letters.
+
+## Listening history
+
+Open **Recently played → Listening statistics** for local listening time, play counts, daily totals and top songs, artists, albums and genres. Choose a period or enter custom dates, then use **Save recap** to export a text report. **Refresh** reads the latest saved totals. The report uses the local date a session began and tracks in the active library. First recorded plays count songs with no earlier qualifying session.
+
+A play counts after 30 seconds or half the song after its intro, whichever comes first. Pauses and seeks add no time. Recently played still lists short starts. Earlier versions saved only the order of songs, so those entries stay in the list without adding to statistics. Streaming directly from a server is excluded.
+
+Turn off **Settings → Record plays on this device** to stop collecting history. **Clear history** in Listening statistics removes recent tracks and session records after confirmation. Existing backup files and exported reports are separate copies.
 
 ## Manage your library
 

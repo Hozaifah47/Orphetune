@@ -4,6 +4,7 @@ from collections import deque
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -31,11 +32,11 @@ def children(node):
     return (node.get_child_at_index(i) for i in range(node.get_child_count()))
 
 
-def find_control(app, name):
+def find_control(app, name, role=None):
     pending = deque([app])
     while pending:
         node = pending.popleft()
-        if node.get_name() == name:
+        if node.get_name() == name and (role is None or node.get_role() == role):
             return node
         pending.extend(child for child in children(node) if child)
 
@@ -106,6 +107,55 @@ def exercise(player):
     print(f"Keyboard playback, pause, volume and {step:g}-second seeking passed.")
 
 
+def exercise_history(player, config, stage):
+    desktop = Atspi.get_desktop(0)
+    app = wait_for(lambda: next((app for app in children(desktop)
+                                 if app and app.get_process_id() == player.pid), None), "player window")
+
+    def control(name):
+        return wait_for(lambda: find_control(app, name, Atspi.Role.PUSH_BUTTON), name)
+
+    def click(name):
+        assert control(name).do_action(0), name
+
+    def query(sql):
+        with sqlite3.connect(config / "orphetune.db") as conn:
+            return conn.execute(sql).fetchall()
+
+    control("Play")
+    wait_for(lambda: query("SELECT id FROM tracks WHERE duration_ms BETWEEN 7800 AND 8500"), "eight-second track")
+    if stage == 0:
+        click("Play")
+        control("Pause")
+        time.sleep(1)
+        click("Pause")
+        control("Play")
+        assert not query("select * from listening_sessions")
+        click("Play")
+        control("Pause")
+        control("Play")
+        rows = wait_for(lambda: query("select listened_ms,completed from listening_sessions where completed=1"), "completed session")
+        assert len(rows) == 1 and 7200 <= rows[0][0] <= 8500 and rows[0][1] == 1
+    elif stage == 1:
+        assert query("pragma integrity_check") == [("ok",)]
+        click("Recently played")
+        click("Listening statistics")
+        control("Save recap")
+        click("Clear history")
+        click("Clear all history and statistics")
+        wait_for(lambda: not query("select * from listening_sessions"), "cleared sessions")
+        assert not query("select * from recent_tracks")
+        print("Recap visible on restart. History cleared.", flush=True)
+    else:
+        assert not query("select * from listening_sessions")
+        click("Play")
+        control("Pause")
+        control("Play")
+        assert not query("select * from listening_sessions")
+        assert not query("select * from recent_tracks")
+        print("History disabled across restart. No new sessions.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
@@ -120,12 +170,25 @@ def main():
         config.mkdir(parents=True)
         (config / "library-grant.json").write_text(json.dumps([str(music)]))
         env = os.environ | {f"XDG_{k}_HOME": str(root / k.lower()) for k in ("CONFIG", "DATA", "CACHE")}
-        player = subprocess.Popen([binary], env=env | {"GDK_BACKEND": "x11"})
-        try:
-            exercise(player)
-        finally:
-            player.terminate()
-            player.wait(timeout=10)
+
+        def run(test, *args):
+            player = subprocess.Popen([binary], env=env | {"GDK_BACKEND": "x11"})
+            try:
+                test(player, *args)
+            finally:
+                player.terminate()
+                player.wait(timeout=10)
+
+        run(exercise)
+        with sqlite3.connect(config / "orphetune.db") as conn:
+            conn.execute("INSERT OR REPLACE INTO settings VALUES('scan_on_startup','true')")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "anullsrc=r=44100:cl=mono", "-t", "8", str(music / "Keyboard.mp3")], check=True)
+        for stage in range(3):
+            if stage == 2:
+                with sqlite3.connect(config / "orphetune.db") as conn:
+                    conn.execute("INSERT OR REPLACE INTO settings VALUES('listening_history','false')")
+            run(exercise_history, config, stage)
 
 
 if __name__ == "__main__":

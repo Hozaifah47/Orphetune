@@ -22,6 +22,7 @@ class AudioEngine {
   private pendingStart: AbortController | null = null;
 
   private onErrorCallback: ((err: Error | MediaError | null) => void) | null = null;
+  private onProgressCallback?: (position: number) => void;
   private onEndedCallback: (() => void) | null = null;
 
   public init(): void {
@@ -68,6 +69,9 @@ class AudioEngine {
     this.setAllEq(this.eq);
 
     // Wire native audio element events
+    this.audio.addEventListener("timeupdate", () => {
+      if (!this.audio?.seeking) this.onProgressCallback?.(this.getCurrentTime());
+    });
     this.audio.addEventListener("ended", () => {
       this.onEndedCallback?.();
     });
@@ -97,7 +101,9 @@ class AudioEngine {
   public setCallbacks(callbacks: {
     onError?: (err: Error | MediaError | null) => void;
     onEnded?: () => void;
+    onProgress?: (position: number) => void;
   }): void {
+    this.onProgressCallback = callbacks.onProgress;
     if (callbacks.onError) this.onErrorCallback = callbacks.onError;
     if (callbacks.onEnded) this.onEndedCallback = callbacks.onEnded;
   }

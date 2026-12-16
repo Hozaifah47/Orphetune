@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listening } from "@/services/listening";
 import { create } from "zustand";
 import { getDb, getSetting, setSetting } from "@/services/db";
 import { useLogStore } from "./logStore";
@@ -21,13 +23,15 @@ function report(error: unknown) {
 export const useCollections = create<Collections>((set) => ({
   liked: new Set(),
   recent: [],
-  historyEnabled: true,
+  historyEnabled: false,
   setHistory: async enabled => {
     await setSetting("listening_history",String(enabled));
+    if (!enabled) await listening.discard();
     set({historyEnabled:enabled});
   },
   clearHistory: async () => {
-    await (await getDb()).execute("DELETE FROM recent_tracks");
+    await listening.discard();
+    await invoke("clear_listening_history");
     set({recent:[]});
   },
   load: async () => {
@@ -36,6 +40,7 @@ export const useCollections = create<Collections>((set) => ({
       const liked = await db.select<{track_id:number}[]>("SELECT track_id FROM liked_tracks");
       const recent = await db.select<{track_id:number}[]>("SELECT track_id FROM recent_tracks ORDER BY sequence DESC");
       const historyEnabled = await getSetting("listening_history") !== "false";
+      if (!historyEnabled) await listening.discard();
       set({liked: new Set(liked.map(r => r.track_id)), recent: recent.map(r => r.track_id),historyEnabled});
     } catch (error) { report(error); }
   },

@@ -1,9 +1,11 @@
 import { MetadataEditor } from "./MetadataEditor";
 import type { TrackRow } from "@/services/db";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useAppStore, useLibraryStore, usePlayerStore, usePlaylistStore } from "@/stores";
 import { useCollections } from "@/stores/collectionStore";
 import { TrackList } from "./TrackList";
+
+const ListeningStats = lazy(() => import("./ListeningStats"));
 
 const headings = { home: "Home", liked: "Liked songs", recent: "Recently played", artists: "Artists", songs: "Songs" };
 
@@ -17,6 +19,7 @@ export function CollectionView({view}: {view: keyof typeof headings}) {
   const { liked, recent, setLiked, addToPlaylist } = useCollections();
   const artist = useAppStore(s => view === "artists" ? s.detail : "");
   const setArtist = (name: string) => useAppStore.getState().setView("artists", name);
+  const [stats, setStats] = useState(false);
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState(new Set<number>());
   const [editing,setEditing] = useState<TrackRow[] | null>(null);
@@ -48,15 +51,18 @@ export function CollectionView({view}: {view: keyof typeof headings}) {
       {artist && <button className={button} onClick={() => {setArtist("");clear();}}>All artists</button>}
       {artist && <button className={button} onClick={() => useAppStore.getState().setView("discover","artist:"+artist)}>Artist radio</button>}
       {artist && <h2 className="text-lg font-semibold">{artist}</h2>}
-      <input aria-label={`Filter ${headings[view]}`} placeholder="Filter…" value={filter}
-        className="ml-auto border-b border-non-text/40 bg-transparent px-2 py-1" onChange={e => {setFilter(e.target.value);clear();}} />
+      {view === "recent" && <button className="text-sm text-bright-red hover:underline" onClick={() => setStats(!stats)}>
+        {stats ? "Show songs" : "Listening statistics"}
+      </button>}
+      {!stats && <input aria-label={`Filter ${headings[view]}`} placeholder="Filter…" value={filter}
+        className="ml-auto border-b border-non-text/40 bg-transparent px-2 py-1" onChange={e => {setFilter(e.target.value);clear();}} />}
     </header>}
     {view === "home" && <div className="px-6 pb-3">
       {tracks.length > 0 && <button className="mb-3 py-1 text-sm text-bright-red hover:underline" onClick={() => useAppStore.getState().setView("discover")}>Discover music</button>}
       {list.length > 0 && <h3>{recent.length ? "Recently played" : "Recently added"}</h3>}
       {!folder && <button className={button} onClick={() => void pickFolder()}>Choose music folder</button>}
     </div>}
-    {view === "artists" && !artist ? <div className="overflow-auto px-6">
+    {stats ? <Suspense fallback={<p className="px-6">Loading statistics…</p>}><ListeningStats tracks={byId}/></Suspense> : view === "artists" && !artist ? <div className="overflow-auto px-6">
       {artists.filter(a => a.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).map(a =>
         <button className="block w-full py-2 text-left hover:text-bright-red" key={a} onClick={() => {setArtist(a);setFilter("");}}>{a}</button>)}
     </div> : <>

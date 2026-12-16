@@ -11,7 +11,7 @@ import { useTransfers } from "@/stores/transferStore";
 const categories = {
   playlists: "Playlists and smart rules",
   favorites: "Liked songs",
-  history: "Recently played",
+  history: "Recently played and listening statistics",
   metadata: "Edited track metadata and artwork",
   lyrics: "Edited lyrics and translations",
   settings: "Settings and EQ presets",

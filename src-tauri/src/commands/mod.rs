@@ -563,3 +563,27 @@ pub(crate) fn save_text_file(
     temporary.persist(path).map_err(|e| e.to_string())?;
     Ok(true)
 }
+
+#[tauri::command]
+pub async fn export_recap(app: tauri::AppHandle, text: String) -> Result<bool, String> {
+    if text.len() > 1024 * 1024 {
+        return Err("Recap exceeds 1 MiB.".into());
+    }
+    save_text_file(app, "Orphetune recap.txt", "txt", &text)
+}
+
+#[tauri::command]
+pub async fn clear_listening_history(app: tauri::AppHandle) -> Result<(), String> {
+    let pool = crate::catalog_pool(&app).await?;
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    for statement in [
+        "DELETE FROM listening_sessions",
+        "DELETE FROM recent_tracks",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    tx.commit().await.map_err(|e| e.to_string())
+}

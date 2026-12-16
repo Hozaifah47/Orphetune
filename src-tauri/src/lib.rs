@@ -132,6 +132,19 @@ fn get_migrations() -> Vec<Migration> {
                     duration_ms,format FROM tracks;"#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "local listening sessions",
+            sql: "CREATE TABLE listening_sessions(
+                id TEXT PRIMARY KEY NOT NULL,
+                track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+                started_ms INTEGER NOT NULL CHECK(started_ms > 0),
+                listened_ms INTEGER NOT NULL CHECK(listened_ms > 0),
+                completed INTEGER NOT NULL CHECK(completed IN (0,1))
+            );
+            CREATE INDEX idx_listening_track_time ON listening_sessions(track_id, started_ms);",
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -192,6 +205,8 @@ pub fn run() {
             lyrics::export_lyrics,
             lyrics::local_lyrics,
             commands::lookup_intro,
+            commands::export_recap,
+            commands::clear_listening_history,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Orphetune");
