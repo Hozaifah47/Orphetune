@@ -55,9 +55,6 @@ interface PlayerState {
   handleTrackError: (errorDetails?: string) => void;
 }
 
-/**
- * Fisher-Yates shuffle array in place (or clone)
- */
 function fisherYatesShuffle<T>(array: T[]): T[] {
   const result = [...array];
   for (let i = result.length - 1; i > 0; i--) {
@@ -69,9 +66,6 @@ function fisherYatesShuffle<T>(array: T[]): T[] {
   return result;
 }
 
-/**
- * Update mediaSession metadata for OS media controls
- */
 function updateMediaSession(track: TrackRow | null) {
   if (!("mediaSession" in navigator)) return;
 
@@ -222,7 +216,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         initialized: true,
       });
 
-      // Hook up engine callbacks
       audioEngine.setCallbacks({
         onProgress: position => {
           if (get().isPlaying) listening.update(position);
@@ -240,7 +233,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         },
       });
 
-      // Wire mediaSession action handlers
       if ("mediaSession" in navigator) {
         navigator.mediaSession.setActionHandler("play", () => {
           void get().play();
@@ -472,7 +464,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (repeat === "all") {
         nextIndex = 0;
       } else {
-        // Stop playback at end of queue
         get().pause();
         get().seek(get().introEnd);
         return;
@@ -489,7 +480,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { queue, currentIndex, currentTime } = get();
     if (queue.length === 0) return;
 
-    // If more than 3 seconds in, restart track
     if (currentTime > get().introEnd + 3) {
       get().seek(get().introEnd);
       return;
@@ -534,7 +524,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const newShuffle = !shuffle;
 
     if (newShuffle) {
-      // Fisher-Yates with current track staying first
       if (currentTrack) {
         const rest = originalQueue.filter((t) => t !== currentTrack);
         const shuffledRest = fisherYatesShuffle(rest);
@@ -545,7 +534,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         set({ shuffle: true, queue: newQueue, currentIndex: 0 });
       }
     } else {
-      // Restore original queue, keep track of current track's position
       let restoredIndex = 0;
       if (currentTrack) {
         const found = originalQueue.indexOf(currentTrack);

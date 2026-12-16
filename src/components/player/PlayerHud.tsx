@@ -59,7 +59,6 @@ export function PlayerHud() {
       {notice && <p role="status" className="absolute bottom-full inset-x-0 border-t border-non-text/30 bg-bg-dark px-5 py-2 text-sm text-white">{notice}</p>}
       <div className="hud-corners-bottom" aria-hidden="true" />
 
-      {/* Left: Track Info & Cover */}
       <div className="flex w-40 lg:w-56 xl:w-72 shrink-0 items-center gap-3">
         <CoverArt
           coverPath={currentTrack?.cover_path ?? null}
@@ -94,11 +93,8 @@ export function PlayerHud() {
         </div>
       </div>
 
-      {/* Center: Controls + Scrubber */}
       <div className="flex flex-1 flex-col items-center gap-1.5 px-4">
-        {/* Buttons */}
         <div className="flex items-center gap-5">
-          {/* Shuffle Button */}
           <button
             onClick={toggleShuffle}
             aria-label={shuffle ? "Disable shuffle" : "Enable shuffle"}
@@ -110,7 +106,6 @@ export function PlayerHud() {
             <Shuffle size={16} />
           </button>
 
-          {/* Previous Button */}
           <button
             disabled={!currentTrack}
             onClick={() => void previous()}
@@ -120,7 +115,6 @@ export function PlayerHud() {
             <SkipBack size={18} />
           </button>
 
-          {/* Play / Pause Button */}
           <button
             onClick={() => void togglePlay()}
             aria-label={isStarting ? "Cancel playback start" : isPlaying ? "Pause" : "Play"}
@@ -133,7 +127,6 @@ export function PlayerHud() {
             )}
           </button>
 
-          {/* Next Button */}
           <button
             disabled={!currentTrack}
             onClick={() => void next()}
@@ -143,7 +136,6 @@ export function PlayerHud() {
             <SkipForward size={18} />
           </button>
 
-          {/* Repeat / Loop Button */}
           <button
             onClick={toggleRepeat}
             aria-label={`Repeat mode: ${repeat}`}
@@ -156,16 +148,13 @@ export function PlayerHud() {
           </button>
         </div>
 
-        {/* Scrubber + Time Indicators */}
         <Scrubber />
       </div>
 
-      {/* Right: EQ Button + Volume Dial + Terminal Log */}
       <div className="flex w-40 lg:w-56 xl:w-72 shrink-0 items-center justify-end gap-3">
         {currentTrack && currentTrack.id >= 0 && <button aria-label={liked ? "Unlike current song" : "Like current song"} aria-pressed={liked}
           onClick={() => void useCollections.getState().setLiked([currentTrack.id], !liked)} className="p-1 text-muted hover:text-white">
           <Heart size={16} fill={liked ? "currentColor" : "none"} /></button>}
-        {/* EQ Modal Trigger */}
         <button
           onClick={() => setIsEqOpen(!isEqOpen)}
           aria-label="Open Equalizer"
@@ -178,7 +167,6 @@ export function PlayerHud() {
           <Sliders size={18} />
         </button>
 
-        {/* Ouroboros volume dial */}
         <VolumeDial />
 
         <button onClick={() => setView("queue")} aria-label="Open queue" title="Queue"

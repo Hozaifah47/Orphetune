@@ -1,7 +1,7 @@
 import type { DownloadEncoding } from "@/stores/mediaDefaults";
 import { invoke, Channel } from "@tauri-apps/api/core";
 
-// ─── Scan Events (matches Rust ScanEvent enum) ──────────────────────
+// Event fields must match the Rust ScanEvent enum.
 
 export type ScanEventData =
   | { event: "Log"; data: { level: string; message: string } }
@@ -39,7 +39,6 @@ export interface CoverResult {
   coverPath: string | null;
 }
 
-// ─── Web Search & Download Events ───────────────────────────────────
 
 export interface WebSearchResult {
   id: string;
@@ -57,7 +56,6 @@ export type DownloadEventData =
   | { event: "Complete"; data: { track: ScannedTrack } }
   | { event: "Error"; data: { message: string } };
 
-// ─── Lyrics Result ──────────────────────────────────────────────────
 
 export interface LyricsResult {
   synced: string | null;
@@ -65,7 +63,6 @@ export interface LyricsResult {
   instrumental: boolean;
 }
 
-// ─── Commands ────────────────────────────────────────────────────────
 
 export async function scanLibrary(
   dir: string,

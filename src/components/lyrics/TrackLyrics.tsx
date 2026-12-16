@@ -189,7 +189,6 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
         onClose={() => setEditing(false)}
         onSave={async value => {await setSetting(localKey,JSON.stringify(value));setLocal(value);setEditing(false);}}
         onReset={async () => {await setSetting(localKey,"");setLocal(null);setEditing(false);}}/> : <>
-      {/* Header with track name and reload action */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-non-text/20 pb-3 mb-4">
         <div>
 
@@ -233,7 +232,6 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
         <p role="status" className="mb-2 text-xs text-muted">{error}</p>
       )}
 
-      {/* Content Container */}
       <div
         ref={containerRef}
         onWheel={() => setFollowing(false)} onTouchMove={() => setFollowing(false)}
@@ -308,7 +306,6 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
                   aria-current={isActive ? "true" : undefined}
                   aria-label={`Play from this line: ${displayLines[idx]}`}
                 >
-                  {/* Leading > Cue Marker */}
                   <span
                     className={`font-mono text-sm shrink-0 w-4 select-none ${
                       isActive ? "text-bright-red opacity-100" : "opacity-0 group-hover:opacity-30"
@@ -317,7 +314,6 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
                     &gt;
                   </span>
 
-                  {/* Lyric Text in IBM Plex Sans */}
                   <span className={`font-sans font-bold leading-snug ${large ? "text-4xl" : "text-2xl md:text-3xl"}`}>
                     {isActive && line.words ? line.words.map((word,i) =>
                       <span key={i} className={i > activeWord ? "text-muted" : i === activeWord ? "underline" : undefined}>{latin ? romanize(word.text) : word.text}</span>) : displayLines[idx] || "—"}

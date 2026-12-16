@@ -126,7 +126,6 @@ export function TrackList({
               <ListEnd size={16} />
             </button>}
 
-            {/* Add to Playlist button / dropdown */}
             {!showRemove && playlists.length > 0 && (
               <div className="relative shrink-0">
                 <button
@@ -171,7 +170,6 @@ export function TrackList({
               </div>
             )}
 
-            {/* Remove from playlist button */}
             {showRemove && onRemove && (
               <button
                 onClick={() => onRemove(track)}

@@ -50,16 +50,13 @@ export function SearchView() {
         <button disabled={offline || !query.trim() || isSearchingWeb} onClick={() => void searchWeb()} className="flex items-center gap-2 py-2 text-white disabled:text-muted">
           <Globe size={15}/>{offline ? "Offline mode" : isSearchingWeb ? "Searching online…" : "Search online"}</button>
       </div>
-      {/* Terminal Log During Operations */}
       {isSearchingWeb && (
         <div className="border border-non-text/20 p-2 bg-bg-dark">
           <TerminalLog />
         </div>
       )}
 
-      {/* Results Container: Two Scrollable Sections */}
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-2 gap-8 overflow-y-auto">
-        {/* Section 1: Local Library Results */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between border-b border-non-text/20 pb-2">
             <h3 className="font-sans text-sm font-semibold tracking-wide text-white">
@@ -139,7 +136,6 @@ export function SearchView() {
           )}
         </div>
 
-        {/* Section 2: Web Search Results (yt-dlp) */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between border-b border-non-text/20 pb-2">
             <h3 className="font-sans text-sm font-semibold tracking-wide text-white">
@@ -187,7 +183,6 @@ export function SearchView() {
                         )}
                       </div>
 
-                      {/* Title & Uploader */}
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-sans text-xs font-semibold text-white">
                           {item.title}
@@ -197,12 +192,10 @@ export function SearchView() {
                         </p>
                       </div>
 
-                      {/* Duration */}
                       <span className="font-mono text-xs text-muted shrink-0">
                         {formatDurationSec(item.duration)}
                       </span>
 
-                      {/* Download Action */}
                       <div className="shrink-0">
                         {isComplete ? (
                           <button className="flex items-center gap-1 font-sans text-xs text-bright-red" title={job?.path ?? dl?.path}

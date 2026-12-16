@@ -2,12 +2,6 @@ import { useEffect, useRef } from "react";
 import { audioEngine } from "@/services/audioEngine";
 import { usePlayerStore } from "@/stores/playerStore";
 
-/**
- * useAudioEngine
- *
- * Initializes audio context on first gesture, tracks playback progress,
- * and synchronizes audio engine state with the Zustand player store.
- */
 export function useAudioEngine() {
   const initSettings = usePlayerStore((s) => s.initSettings);
   const updateTime = usePlayerStore((s) => s.updateTime);
@@ -15,11 +9,10 @@ export function useAudioEngine() {
 
   const animFrameRef = useRef<number | null>(null);
 
-  // Initialize persisted settings and engine callbacks on mount
   useEffect(() => {
     void initSettings();
 
-    // Unlock AudioContext on first user interaction
+    // A keyboard gesture must unlock audio even when the pointer is unused.
     const unlockAudio = () => {
       void audioEngine.ensureContext();
       window.removeEventListener("pointerdown", unlockAudio);
@@ -35,7 +28,6 @@ export function useAudioEngine() {
     };
   }, [initSettings]);
 
-  // High precision time tracker loop using requestAnimationFrame when playing
   useEffect(() => {
     const tick = () => {
       const cur = audioEngine.getCurrentTime();
@@ -47,7 +39,6 @@ export function useAudioEngine() {
     if (isPlaying) {
       animFrameRef.current = requestAnimationFrame(tick);
     } else if (!usePlayerStore.getState().isStarting) {
-      // One sync when paused
       const cur = audioEngine.getCurrentTime();
       const dur = audioEngine.getDuration();
       updateTime(cur, dur);

@@ -13,7 +13,6 @@ export function getDb(): Promise<Database> {
   return db;
 }
 
-// ─── Tracks ──────────────────────────────────────────────────────────
 
 export interface TrackRow {
   id: number;
@@ -120,7 +119,6 @@ export async function updateAlbumCover(artist: string, album: string, path: stri
   );
 }
 
-// ─── Playlists ───────────────────────────────────────────────────────
 
 export interface PlaylistRow {
   system_key: string | null;
@@ -230,7 +228,6 @@ export async function reorderPlaylistTracks(
   );
 }
 
-// ─── Settings ────────────────────────────────────────────────────────
 
 export async function getSetting(key: string): Promise<string | null> {
   const d = await getDb();
@@ -250,7 +247,6 @@ export async function setSetting(key: string, value: string): Promise<void> {
   );
 }
 
-// ─── Lyrics Cache ────────────────────────────────────────────────────
 
 export interface LyricsRow {
   track_id: number;

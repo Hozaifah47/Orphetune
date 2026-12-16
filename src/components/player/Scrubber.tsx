@@ -95,12 +95,10 @@ export function Scrubber() {
 
   return (
     <div className="flex w-full max-w-xl items-center gap-3">
-      {/* HUD digital centiseconds timer */}
       <span className="shrink-0 font-mono text-[11px] text-muted tracking-wider">
         {formatCentiseconds(currentTime)}
       </span>
 
-      {/* Scrubber track */}
       <div
         ref={barRef}
         role="slider"
@@ -118,7 +116,6 @@ export function Scrubber() {
         className="group relative flex h-4 flex-1 cursor-pointer items-center focus-visible:outline-2 focus-visible:outline-bright-red"
       >
         <div className="relative h-1 w-full bg-non-text/30 group-hover:h-1.5 transition-fast">
-          {/* Progress fill */}
           <div
             className="absolute inset-y-0 left-0 bg-crimson group-hover:bg-bright-red transition-fast"
             style={{ width: `${String(percent)}%` }}
@@ -126,7 +123,6 @@ export function Scrubber() {
         </div>
       </div>
 
-      {/* Track total duration */}
       <span className="shrink-0 font-mono text-xs text-muted">
         {formatDuration(duration)}
       </span>

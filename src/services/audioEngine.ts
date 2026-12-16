@@ -28,12 +28,11 @@ class AudioEngine {
   public init(): void {
     if (this.initialized) return;
 
-    // Create HTMLAudioElement
     this.audio = new Audio();
     this.audio.crossOrigin = "anonymous";
     this.audio.preload = "auto";
 
-    // Create AudioContext (lazy gesture-based or immediate, will resume on gesture)
+    // WebKit may suspend the context until the first user gesture.
     const AudioContextClass =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -41,7 +40,6 @@ class AudioEngine {
 
     this.outputReady = restoreAudioOutput(this.audioCtx);
 
-    // Source node
     this.sourceNode = this.audioCtx.createMediaElementSource(this.audio);
 
     this.preamp = this.audioCtx.createGain();
@@ -68,7 +66,6 @@ class AudioEngine {
     });
     this.setAllEq(this.eq);
 
-    // Wire native audio element events
     this.audio.addEventListener("timeupdate", () => {
       if (!this.audio?.seeking) this.onProgressCallback?.(this.getCurrentTime());
     });
