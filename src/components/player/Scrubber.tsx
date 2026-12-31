@@ -35,6 +35,7 @@ export function Scrubber() {
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
   const step = useMediaDefaults(s => s.values.seekSeconds);
+  const isStarting = usePlayerStore(s => s.isStarting);
   const seek = usePlayerStore((s) => s.seek);
 
   const barRef = useRef<HTMLDivElement>(null);
@@ -104,6 +105,7 @@ export function Scrubber() {
         role="slider"
         tabIndex={0}
         aria-label="Playback position"
+        aria-disabled={isStarting}
         aria-valuemin={0}
         aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(currentTime)}

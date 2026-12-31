@@ -35,9 +35,15 @@ jobs:
         run: |
           npm run tauri build -- --bundles deb
           python3 scripts/test-download-worker.py
+          python3 scripts/test-ffmpeg-media.py /usr/bin/ffmpeg
       - name: Install on minimal Ubuntu
         run: |
-          docker run --rm -v "$PWD/src-tauri/target/release/bundle/deb:/packages:ro" ubuntu:24.04 bash -euc '
+          image=ubuntu:24.04
+          if ! docker pull "$image"; then
+            image=mirror.gcr.io/library/ubuntu:24.04
+            docker pull "$image"
+          fi
+          docker run --rm --pull=never -v "$PWD/src-tauri/target/release/bundle/deb:/packages:ro" "$image" bash -euc '
             apt-get update
             apt-get install -y --no-install-recommends /packages/*.deb
             dpkg --audit

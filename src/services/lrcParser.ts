@@ -17,9 +17,9 @@ function seconds(minutes: string, secs: string, fraction = "") {
   return Number(minutes) * 60 + Number(secs) + Number("0." + fraction);
 }
 
-export function parseLrc(source: string): ParsedLyrics {
+export function parseLrc(source: string, recordingOffsetMs = 0): ParsedLyrics {
   if (typeof source !== "string") return { lines: [], offsetMs: 0 };
-  const offsetMs = Number(source.match(/^\s*\[offset:\s*([+-]?\d{1,9})\s*\]\s*$/im)?.[1] ?? 0);
+  const offsetMs = recordingOffsetMs + Number(source.match(/^\s*\[offset:\s*([+-]?\d{1,9})\s*\]\s*$/im)?.[1] ?? 0);
   const offset = offsetMs / 1000;
   const lines: LrcLine[] = [];
   for (const raw of source.split(/\r?\n/)) {

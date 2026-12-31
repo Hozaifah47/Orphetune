@@ -47,6 +47,7 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
   }, []);
   const seek = usePlayerStore((s) => s.seek);
   const play = usePlayerStore((s) => s.play);
+  const isStarting = usePlayerStore(s => s.isStarting);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
 
   const fetched = useLyricsStore(s => s.currentTrackId === currentTrack?.id ? s.lyrics : null);
@@ -103,10 +104,10 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
 
   // Automatically trigger lyrics fetch when current track changes
   useEffect(() => {
-    if (currentTrack && ready && !local) {
-      void loadLyricsForTrack(currentTrack);
+    if (currentTrack && ready && !local && !isStarting) {
+      void loadLyricsForTrack(currentTrack, false, introEnd);
     }
-  }, [currentTrack, loadLyricsForTrack, ready, local, offline, automaticLyrics]);
+  }, [currentTrack, loadLyricsForTrack, ready, local, offline, automaticLyrics, isStarting, introEnd]);
 
   // requestAnimationFrame binary search loop to track active lyric line
   useEffect(() => {
@@ -216,8 +217,8 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
         )}
         {currentTrack && !local && (
           <button
-            onClick={() => void loadLyricsForTrack(currentTrack, true)}
-            disabled={isLoading || offline}
+            onClick={() => void loadLyricsForTrack(currentTrack, true, introEnd)}
+            disabled={isLoading || offline || isStarting}
             className="flex items-center gap-1.5 text-muted transition-fast hover:text-white disabled:opacity-40"
             aria-label="Refresh lyrics"
             title="Refetch lyrics from LRCLIB"
@@ -252,10 +253,12 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
               Play a track to view lyrics
             </p>
           </div>
+        ) : isStarting && !lyrics ? (
+          <p role="status" className="m-auto text-sm text-muted">Preparing playback…</p>
         ) : !ready || (isLoading && !local) ? (
           <div className="flex flex-1 items-center justify-center">
             <p className="font-mono text-xs text-bright-red">
-              [FETCH] Fetching lyrics from LRCLIB...
+              Loading lyrics…
             </p>
           </div>
         ) : isInstrumental && !local ? (
@@ -297,6 +300,7 @@ export default function TrackLyrics({mode}: {mode:Mode}) {
                   ref={(el) => {
                     lineRefs.current[idx] = el;
                   }}
+                  disabled={isStarting}
                   onClick={() => handleLineClick(line)}
                   className={`group flex text-left items-start gap-3 cursor-pointer select-none transition-fast ${
                     isActive

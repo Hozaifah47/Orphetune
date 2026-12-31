@@ -469,9 +469,17 @@ pub async fn fetch_lyrics(
     title: String,
     album: String,
     duration_s: f64,
+    intro_s: Option<f64>,
 ) -> Result<crate::lyrics::LyricsResult, String> {
     crate::require_online(&app).await?;
-    crate::lyrics::fetch_lyrics(&artist, &title, &album, duration_s).await
+    crate::lyrics::fetch_lyrics(
+        &artist,
+        &title,
+        &album,
+        duration_s,
+        intro_s.unwrap_or_default(),
+    )
+    .await
 }
 
 #[derive(serde::Deserialize)]

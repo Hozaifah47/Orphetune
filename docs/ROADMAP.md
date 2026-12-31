@@ -22,7 +22,7 @@
 
 The local player, library, acquisition and lyrics are the baseline. Statistics and connected features use optional local history and a compatible server respectively. Previously recorded recent songs have no dates or durations and are excluded from statistics.
 
-Stable distribution still needs platform signing, macOS notarization, physical output switching and listening checks, a project license decision, and completion of the bundled third-party source review. A passing package job covers only its automated checks. Experimental processing and additional synchronization targets remain optional.
+Stable distribution still needs platform signing, macOS notarization, physical output switching and listening checks, and completion of the bundled third-party source review. A passing package job covers only its automated checks. Experimental processing and additional synchronization targets remain optional.
 
 Baseline phases 0–5 precede expansion. Clean installations, migration safety, dependency checks and accessibility are release requirements. Synchronization and experimental audio processing require separate decisions.
 

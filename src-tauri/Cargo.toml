@@ -3,6 +3,7 @@ name = "orphetune"
 version = "0.1.0"
 description = "A local-first desktop music player"
 authors = ["Hozaifah"]
+license = "MIT"
 edition = "2021"
 
 [lib]

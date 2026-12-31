@@ -4,7 +4,7 @@ For current scope see [the roadmap](ROADMAP.md) and [the verification log](../re
 
 The Ubuntu workflow runs frontend tests, Rust formatting and strict Clippy, offline native tests, Debian packaging, worker cleanup, dependency and installation checks, and desktop playback against a disposable library. The desktop workflow independently exercises the Windows installer and macOS application. The live lyrics provider test is opt-in locally.
 
-The application remains unsigned. Platform testing and third-party distribution review are still in progress. No permanent project license has been selected.
+The application remains unsigned. Platform testing and third-party distribution review are still in progress. Orphetune’s own code is licensed under [MIT](../LICENSE).
 
 # Platform specification audit — 25 November 2026
 

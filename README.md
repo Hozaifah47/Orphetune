@@ -25,9 +25,9 @@ Press **Ctrl+F** to focus the header search. Typing searches your local library 
 
 Choose **Download** on a result you have permission to save. Select a music folder if prompted. The result shows transfer progress when the provider reports it, followed by processing and the saved path. Choose **Open Downloads** to see the track in the persistent Downloads playlist.
 
-For local files with a video ID in the download filename, Orphetune checks saved intro markers before playing. If no marker is saved and online access is enabled, it sends the video ID to SponsorBlock. The player waits up to two seconds for reported leading segments and checks them against the track duration. A missing report or unavailable service can leave an ad in the audio. Use **Skip intro to here** at the end of an unreported intro to save a start point for that file.
+For downloads with a video ID in the filename, Orphetune checks saved intro markers first. On files at least eight seconds long, it can recognize two recurring spoken promos offline. FFmpeg reads the opening eight seconds and compares the loudness pattern and quiet ending. A match changes the playback start without editing the file. If there is no match and online access is enabled, Orphetune sends the video ID to SponsorBlock. The player waits up to two seconds for reported leading segments and checks them against the track duration. A missing report or unavailable service can leave an ad in the audio. Use **Skip intro to here** at the end of an unreported intro to save a start point for that file.
 
-During playback, open **Lyrics** and select a timed line to play from that point. **Estimated timing** identifies approximate alignment. For supported scripts, **Romanized** displays the original words in Latin letters.
+During playback, open **Lyrics** and select a timed line to play from that point. When a recording includes an intro, Orphetune prefers timestamps for the complete file. If the matching edition starts after the intro, the player shifts its line and word timestamps by the skipped duration. Local lyric files and edits keep their own timing. **Estimated timing** identifies approximate alignment. For supported scripts, **Romanized** displays the original words in Latin letters.
 
 ## Listening history
 
@@ -68,3 +68,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
 The frontend build includes TypeScript checking. The native suite skips the live lyrics lookup by default. To include it, add `-- --include-ignored` to the Cargo command.
+
+## License
+
+Orphetune’s own code is available under the [MIT License](LICENSE). The application packages include this license and separate notices for third-party components. The project license does not grant rights to music, artwork or lyrics in your library.

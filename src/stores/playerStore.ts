@@ -93,9 +93,9 @@ function updateMediaSession(track: TrackRow | null) {
 
 const missingIntroTtlMs = 24 * 60 * 60 * 1000;
 
-function saveIntro(track: TrackRow, seconds: number, expiresAt?: number) {
+function saveIntro(track: TrackRow, seconds: number, expiresAt?: number, localChecked?: boolean) {
   return persistSetting("intro_" + track.id, JSON.stringify({
-    seconds, size: track.size, mtime: track.mtime, durationMs: track.duration_ms, expiresAt,
+    seconds, size: track.size, mtime: track.mtime, durationMs: track.duration_ms, expiresAt, localChecked,
   }));
 }
 
@@ -107,10 +107,11 @@ function readIntro(track: TrackRow, raw: string | null) {
     if (!legacy && (value?.size !== track.size || value?.mtime !== track.mtime ||
         value?.durationMs !== track.duration_ms)) return null;
     if (!legacy && value.expiresAt !== undefined &&
-        (!Number.isFinite(value.expiresAt) || value.expiresAt <= Date.now())) return null;
+        !Number.isFinite(value.expiresAt)) return null;
     const seconds = legacy ? value : value.seconds;
     if (!Number.isFinite(seconds) || seconds < 0 || seconds >= track.duration_ms / 1000) return null;
-    return { seconds: seconds as number, legacy };
+    const expiresAt: number | undefined = legacy ? undefined : value.expiresAt;
+    return { seconds: seconds as number, legacy, expiresAt, localChecked: value.localChecked === true };
   } catch {
     return null;
   }
@@ -318,15 +319,27 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       let saved = cached?.seconds ?? 0;
       if (cached?.legacy) void saveIntro(track, saved);
       const videoId = track.id >= 0 && track.path.match(/\[([A-Za-z0-9_-]{11})\]\.[a-z0-9]+$/i)?.[1];
-      if (!useNetwork.getState().offline && cached == null && videoId) {
-        set({ playbackNotice: "Checking for a reported intro ad…" });
-        const result = await invoke<number>("lookup_intro", { videoId, duration: track.duration_ms / 1000 }).catch(() => null);
-        if (request !== playbackRequest) return;
-        if (result === 0) {
-          void saveIntro(track, 0, Date.now() + missingIntroTtlMs);
-        } else if (result !== null && result > 0 && result < track.duration_ms / 1000) {
-          saved = result;
-          void saveIntro(track, saved);
+      if (videoId && (!cached || cached.expiresAt !== undefined)) {
+        const duration = track.duration_ms / 1000;
+        let checked = cached?.localChecked;
+        if (!checked && duration >= 8) {
+          set({ playbackNotice: "Checking the opening audio…" });
+          const local = await invoke<number>("local_intro", { path: track.path }).catch(() => null);
+          if (request !== playbackRequest) return;
+          if (local !== null && local > 0 && local < duration) saved = local;
+          checked = local === 0 || saved > 0;
+        }
+        let expiresAt = cached?.expiresAt ?? 0;
+        if (!saved && expiresAt <= Date.now() && !useNetwork.getState().offline) {
+          set({ playbackNotice: "Checking for a reported intro ad…" });
+          const result = await invoke<number>("lookup_intro", { videoId, duration }).catch(() => null);
+          if (request !== playbackRequest) return;
+          if (result === 0) expiresAt = Date.now() + missingIntroTtlMs;
+          else if (result !== null && result > 0 && result < duration) saved = result;
+        }
+        if (saved) void saveIntro(track, saved);
+        else if ((checked && !cached?.localChecked) || expiresAt > (cached?.expiresAt ?? 0)) {
+          void saveIntro(track, 0, expiresAt, checked);
         }
       }
       if (request !== playbackRequest) return;
@@ -430,7 +443,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
     if (loadedTrack !== currentTrack || failedPaths.has(currentTrack.path)) {
       failedPaths.clear();
-      await get().playTrack(currentTrack);
+      await get().playTrack(currentTrack, undefined, false, get().currentTime);
       return;
     }
     const request = ++playbackRequest;
@@ -499,16 +512,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   introEnd: 0,
   markIntro: (seconds) => {
     const { currentTrack, duration } = get();
-    if (!currentTrack || !Number.isFinite(seconds) || seconds < 0 || seconds >= duration) return;
+    if (get().isStarting || !currentTrack || !Number.isFinite(seconds) || seconds < 0 || seconds >= duration) return;
     set({ introEnd: seconds });
     void saveIntro(currentTrack, seconds);
   },
   seek: (seconds: number) => {
-    if (!Number.isFinite(seconds) || !get().currentTrack) return;
+    if (get().isStarting || !Number.isFinite(seconds) || !get().currentTrack) return;
     const position = Math.max(0, Math.min(seconds, get().duration));
     if (get().isPlaying) listening.update(audioEngine.getCurrentTime());
     listening.resetPosition(position);
-    audioEngine.seek(position);
+    if (loadedTrack === get().currentTrack) audioEngine.seek(position);
     set({ currentTime: position });
   },
 

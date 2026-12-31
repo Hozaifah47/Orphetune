@@ -44,6 +44,7 @@
       }
     },
     "resources": {
+      "../LICENSE": "notices/Orphetune-MIT.txt",
       "binaries/yt-dlp.tar.gz": "notices/yt-dlp/yt-dlp.tar.gz",
       "../docs/notices/yt-dlp/PYTHON-SOURCES.txt": "notices/yt-dlp/PYTHON-SOURCES.txt",
       "../docs/notices/yt-dlp/LICENSE": "notices/yt-dlp/LICENSE",

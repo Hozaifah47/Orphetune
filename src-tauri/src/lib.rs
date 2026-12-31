@@ -145,6 +145,14 @@ fn get_migrations() -> Vec<Migration> {
             CREATE INDEX idx_listening_track_time ON listening_sessions(track_id, started_ms);",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 7,
+            description: "retain provider timing and recording duration for cached lyrics",
+            sql: "ALTER TABLE lyrics_cache ADD COLUMN duration_ms INTEGER;
+                  ALTER TABLE lyrics_cache ADD COLUMN intro_ms INTEGER NOT NULL DEFAULT 0;
+                  ALTER TABLE lyrics_cache ADD COLUMN timing_offset_ms INTEGER NOT NULL DEFAULT 0;",
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -204,6 +212,7 @@ pub fn run() {
             playlist_files::export_playlist,
             lyrics::export_lyrics,
             lyrics::local_lyrics,
+            sidecar::intro::local_intro,
             commands::lookup_intro,
             commands::export_recap,
             commands::clear_listening_history,

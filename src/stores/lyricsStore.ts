@@ -6,6 +6,7 @@ import {
   saveLyrics,
   fetchLyrics,
   parseLrc,
+  type LyricsResult,
   type ParsedLyrics,
   type TrackRow,
 } from "@/services";
@@ -21,11 +22,12 @@ interface LyricsState {
   notFound: boolean;
   error: string | null;
 
-  loadLyricsForTrack: (track: TrackRow, refresh?: boolean) => Promise<void>;
+  loadLyricsForTrack: (track: TrackRow, refresh?: boolean, introEnd?: number) => Promise<void>;
   clear: () => void;
 }
 
 let requestId = 0;
+let requestKey = "";
 
 export const useLyricsStore = create<LyricsState>((set, get) => ({
   fromFile: false,
@@ -38,11 +40,16 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
 
   error: null,
 
-  loadLyricsForTrack: async (track, refresh = false) => {
+  loadLyricsForTrack: async (track, refresh = false, introEnd = 0) => {
+    const { offline, automaticLyrics } = useNetwork.getState();
+    const online = !offline && (refresh || automaticLyrics);
+    const introMs = introEnd > 0 && introEnd * 1000 < track.duration_ms ? Math.round(introEnd * 1000) : 0;
+    const key = [track.id, track.duration_ms, introMs, online].join("/");
     const previous = get();
     const same = previous.currentTrackId === track.id;
-    if (same && !refresh && (previous.isLoading || previous.lyrics || previous.plainLyrics || previous.isInstrumental || previous.notFound)) return;
+    if (same && requestKey === key && !refresh && (previous.isLoading || previous.lyrics || previous.plainLyrics || previous.isInstrumental || previous.notFound)) return;
     if (!same) get().clear();
+    requestKey = key;
     const active = ++requestId;
     set({ currentTrackId: track.id, isLoading: true, error: null, notFound: false });
     try {
@@ -56,17 +63,30 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
       }
       const cached = refresh ? null : await getCachedLyrics(track.id);
       if (active !== requestId) return;
-      const available = cached && (cached.synced || cached.plain || cached.instrumental);
-      const { offline, automaticLyrics } = useNetwork.getState();
-      if (!available && (offline || (!refresh && !automaticLyrics))) {
+      const valid = cached && (cached.duration_ms == null || cached.duration_ms === track.duration_ms);
+      let data: LyricsResult | null = valid && (cached.synced || cached.plain || cached.instrumental)
+        ? { synced: cached.synced, plain: cached.plain, instrumental: Boolean(cached.instrumental),
+            timingOffsetMs: cached.timing_offset_ms ?? 0 }
+        : null;
+      if (!data && !online) {
         set({ isLoading: false, error: offline ? "Lyrics unavailable offline for this track." : "Automatic lookup is off. Select Refetch to look up lyrics." });
         return;
       }
-      const data = available
-        ? { synced: cached.synced, plain: cached.plain, instrumental: Boolean(cached.instrumental) }
-        : await fetchLyrics(track.artist, track.title, track.album, Math.max(0, track.duration_ms / 1000));
-      if (active !== requestId) return;
-      const parsed = data.synced ? parseLrc(data.synced) : null;
+      let save = false;
+      const upgrade = data?.plain && !data.synced && introMs > 0 && introMs !== cached?.intro_ms;
+      if (online && (!data || upgrade)) {
+        try {
+          const found = await fetchLyrics(track.artist, track.title, track.album, track.duration_ms / 1000, introMs / 1000);
+          if (active !== requestId) return;
+          if (!data || found.synced) data = found;
+          save = true;
+        } catch (error) {
+          if (active !== requestId) return;
+          if (!data) throw error;
+        }
+      }
+      if (!data) return;
+      const parsed = data.synced ? parseLrc(data.synced, data.timingOffsetMs) : null;
       const lyrics = parsed?.lines.length ? parsed : null;
       const plainLyrics = lyrics ? null : data.plain;
       const notFound = !lyrics && !plainLyrics && !data.instrumental;
@@ -74,9 +94,9 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
         set({ isLoading: false, error: "No updated lyrics found. Showing the saved version." });
         return;
       }
-      if ((!cached || refresh) && !notFound) {
+      if (save && !notFound) {
         try {
-          await saveLyrics(track.id, data);
+          await saveLyrics(track.id, data, track.duration_ms, introMs);
         } catch (error) {
           useLogStore.getState().addEntry("WARN", `Could not cache lyrics: ${String(error)}`);
         }
@@ -94,7 +114,7 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
     set({
       error: null,
       fromFile: false,
-  currentTrackId: null,
+      currentTrackId: null,
       lyrics: null,
       plainLyrics: null,
       isInstrumental: false,

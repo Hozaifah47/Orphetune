@@ -80,7 +80,7 @@ export function PlayerHud() {
             {currentTrack?.artist ?? "—"}
           </p>
           {currentTrack && currentTrack.id >= 0 && (
-            <button className="self-start text-xs text-muted hover:text-white" title="At the end of the ad, click to save the playback start for this song."
+            <button disabled={isStarting} className="self-start text-xs text-muted hover:text-white" title="At the end of the ad, click to save the playback start for this song."
               onClick={() => markIntro(introEnd ? 0 : usePlayerStore.getState().currentTime)}>
               {introEnd ? `Reset intro skip (${Math.round(introEnd)}s)` : "Skip intro to here"}
             </button>

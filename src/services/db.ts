@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import Database from "@tauri-apps/plugin-sql";
 
-import type { ScannedTrack } from "./tauriCommands";
+import type { LyricsResult, ScannedTrack } from "./tauriCommands";
 
 let db: Promise<Database> | null = null;
 
@@ -249,6 +249,9 @@ export async function setSetting(key: string, value: string): Promise<void> {
 
 
 export interface LyricsRow {
+  duration_ms?: number | null;
+  intro_ms?: number;
+  timing_offset_ms?: number;
   track_id: number;
   synced: string | null;
   plain: string | null;
@@ -267,23 +270,15 @@ export async function getCachedLyrics(
   return rows[0] ?? null;
 }
 
-export async function saveLyrics(
-  trackId: number,
-  data: {
-    synced: string | null;
-    plain: string | null;
-    instrumental: boolean;
-  },
-): Promise<void> {
+export async function saveLyrics(trackId: number, data: LyricsResult, durationMs: number, introMs: number): Promise<void> {
   const d = await getDb();
   await d.execute(
-    `INSERT INTO lyrics_cache (track_id, synced, plain, instrumental, fetched_at)
-     VALUES ($1, $2, $3, $4, unixepoch())
+    `INSERT INTO lyrics_cache (track_id, synced, plain, instrumental, fetched_at, duration_ms, intro_ms, timing_offset_ms)
+     VALUES ($1, $2, $3, $4, unixepoch(), $5, $6, $7)
      ON CONFLICT(track_id) DO UPDATE SET
-       synced = excluded.synced,
-       plain = excluded.plain,
-       instrumental = excluded.instrumental,
-       fetched_at = unixepoch()`,
-    [trackId, data.synced, data.plain, data.instrumental ? 1 : 0],
+       synced = excluded.synced, plain = excluded.plain, instrumental = excluded.instrumental,
+       fetched_at = excluded.fetched_at, duration_ms = excluded.duration_ms,
+       intro_ms = excluded.intro_ms, timing_offset_ms = excluded.timing_offset_ms`,
+    [trackId, data.synced, data.plain, data.instrumental ? 1 : 0, durationMs, introMs, data.timingOffsetMs ?? 0],
   );
 }

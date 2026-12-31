@@ -1,3 +1,4 @@
+import { useNetwork } from "./networkStore";
 import { beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { getAllTracks, getSetting, setSetting } from "@/services/db";
@@ -18,6 +19,7 @@ const second = {...first, id: 2, title: "Second", path: "/second.wav"};
 beforeEach(() => {
   vi.stubGlobal("navigator", {});
   vi.resetAllMocks();
+  useNetwork.setState({offline:false});
   usePlayerStore.setState(usePlayerStore.getInitialState());
   vi.mocked(invoke).mockResolvedValue(null);
 });
@@ -208,4 +210,68 @@ it("restarts repeat-one through the intro check and ignores duplicate Play comma
   await vi.waitFor(() => expect(audioEngine.loadAndPlay).toHaveBeenCalledTimes(2));
   expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(first.path, 2);
   expect(usePlayerStore.getState().isPlaying).toBe(true);
+});
+
+const download = {...first, duration_ms: 120000, path: "/music/Example [abcdefghijk].mp3"};
+
+it.each([true, false])("checks the audio before playback and skips a matching promo (offline=%s)", async offline => {
+  useNetwork.setState({offline});
+  vi.mocked(invoke).mockImplementation(async name => name === "local_intro" ? 5 : null);
+  await usePlayerStore.getState().playTrack(download);
+  expect(audioEngine.loadAndPlay).toHaveBeenCalledWith(download.path, 5);
+  expect(invoke).not.toHaveBeenCalledWith("lookup_intro", expect.anything());
+});
+
+it("checks earlier negative results once, preserving manual resets", async () => {
+  const marker = {seconds:0, durationMs:120000, size:1, mtime:0};
+  vi.mocked(getSetting).mockResolvedValueOnce(JSON.stringify({...marker, expiresAt: Date.now()+60000}))
+    .mockResolvedValueOnce(JSON.stringify(marker));
+  vi.mocked(invoke).mockImplementation(async name => name === "local_intro" ? 6.8 : null);
+  await usePlayerStore.getState().playTrack(download);
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(download.path, 6.8);
+  await usePlayerStore.getState().playTrack(download);
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(download.path, 0);
+  expect(vi.mocked(invoke).mock.calls.filter(([name]) => name === "local_intro")).toHaveLength(1);
+});
+
+it("does not let a local miss suppress the first online lookup", async () => {
+  useNetwork.setState({offline:true});
+  vi.mocked(invoke).mockImplementation(async name => name === "local_intro" ? 0 : name === "lookup_intro" ? 7 : null);
+  await usePlayerStore.getState().playTrack(download);
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(download.path, 0);
+  vi.mocked(getSetting).mockResolvedValue(vi.mocked(setSetting).mock.calls[0]![1]);
+  useNetwork.setState({offline:false});
+  await usePlayerStore.getState().playTrack(download);
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(download.path, 7);
+  expect(vi.mocked(invoke).mock.calls.filter(([name]) => name === "local_intro")).toHaveLength(1);
+});
+
+it("cancels a pending local check without caching or starting playback", async () => {
+  let resolve!: (seconds: number) => void;
+  const pending = new Promise<number>(done => { resolve = done; });
+  vi.mocked(invoke).mockImplementation(async name => name === "local_intro" ? pending : null);
+  const player = usePlayerStore.getState();
+  const start = player.playTrack(download);
+  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("local_intro", {path:download.path}));
+  await player.togglePlay();
+  resolve(5);
+  await start;
+  expect(audioEngine.loadAndPlay).not.toHaveBeenCalled();
+  expect(setSetting).not.toHaveBeenCalled();
+  expect(invoke).not.toHaveBeenCalledWith("lookup_intro", expect.anything());
+});
+
+it("keeps an explicit lyric seek after cancelling startup without touching the previous file", async () => {
+  const player = usePlayerStore.getState();
+  await player.playTrack(second);
+  const pending = player.playTrack(download);
+  player.seek(3);
+  expect(usePlayerStore.getState().currentTime).toBe(0);
+  player.pause();
+  await pending;
+  player.seek(42);
+  expect(audioEngine.seek).not.toHaveBeenCalled();
+  vi.mocked(invoke).mockImplementation(async name => name === "local_intro" ? 5 : null);
+  await player.play();
+  expect(audioEngine.loadAndPlay).toHaveBeenLastCalledWith(download.path, 42);
 });

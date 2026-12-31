@@ -58,6 +58,7 @@ export type DownloadEventData =
 
 
 export interface LyricsResult {
+  timingOffsetMs?: number;
   synced: string | null;
   plain: string | null;
   instrumental: boolean;
@@ -153,12 +154,14 @@ export async function fetchLyrics(
   title: string,
   album: string,
   durationS: number,
+  introS = 0,
 ): Promise<LyricsResult> {
   return invoke<LyricsResult>("fetch_lyrics", {
     artist,
     title,
     album,
     durationS,
+    introS,
   });
 }
 

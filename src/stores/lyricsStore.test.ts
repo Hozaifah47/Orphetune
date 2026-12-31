@@ -84,3 +84,48 @@ it("allows a manual provider lookup when automatic retrieval is disabled", async
   await useLyricsStore.getState().loadLyricsForTrack(track,true);
   expect(useLyricsStore.getState().plainLyrics).toBe("manual");
 });
+
+it("shifts only the shorter recording and reuses its original timestamps offline", async () => {
+  const long = {...track, duration_ms:120000};
+  const synced = "[offset:100]\n[00:03]<00:03>One <00:04>two";
+  const result = { synced, plain: null, instrumental: false, timingOffsetMs: 5250 };
+  vi.mocked(fetchLyrics).mockResolvedValue(result);
+  await useLyricsStore.getState().loadLyricsForTrack(long, false, 5.25);
+  expect(fetchLyrics).toHaveBeenCalledWith("Artist","First","Album",120,5.25);
+  expect(useLyricsStore.getState().lyrics?.lines[0]?.time).toBeCloseTo(8.35);
+  expect(useLyricsStore.getState().lyrics?.lines[0]?.words?.[1]?.time).toBeCloseTo(9.35);
+  expect(saveLyrics).toHaveBeenCalledWith(1,result,120000,5250);
+  useLyricsStore.getState().clear();
+  useNetwork.setState({offline:true});
+  vi.mocked(getCachedLyrics).mockResolvedValue({ track_id:1, duration_ms:120000, intro_ms:5250,
+    timing_offset_ms:5250, synced, plain:null, instrumental:0, fetched_at:1 });
+  await useLyricsStore.getState().loadLyricsForTrack(long, false, 5.25);
+  expect(useLyricsStore.getState().lyrics?.lines[0]?.time).toBeCloseTo(8.35);
+  expect(fetchLyrics).toHaveBeenCalledOnce();
+});
+
+it("upgrades cached plain lyrics once the intro is known and leaves full-length timings intact", async () => {
+  vi.mocked(getCachedLyrics).mockResolvedValue({ track_id:1, synced:null, plain:"one", instrumental:0, fetched_at:1 });
+  vi.mocked(fetchLyrics).mockResolvedValue({ synced:"[00:04]one", plain:"one", instrumental:false, timingOffsetMs:0 });
+  await useLyricsStore.getState().loadLyricsForTrack(track);
+  expect(fetchLyrics).not.toHaveBeenCalled();
+  await useLyricsStore.getState().loadLyricsForTrack(track, false, 3);
+  expect(useLyricsStore.getState().lyrics?.lines[0]?.time).toBe(4);
+});
+
+it("retains cached plain lyrics if the intro-aware lookup fails", async () => {
+  vi.mocked(getCachedLyrics).mockResolvedValue({track_id:1, synced:null, plain:"one", instrumental:0, fetched_at:1});
+  vi.mocked(fetchLyrics).mockRejectedValue(new Error("timeout"));
+  await useLyricsStore.getState().loadLyricsForTrack(track,false,3);
+  expect(useLyricsStore.getState()).toMatchObject({plainLyrics:"one", isLoading:false});
+  expect(saveLyrics).not.toHaveBeenCalled();
+});
+
+it("does not use stale timed lyrics after a duration change", async () => {
+  vi.mocked(getCachedLyrics).mockResolvedValue({track_id:1, synced:"[00:01]Old", duration_ms:8000,
+    plain:null, instrumental:0, fetched_at:1});
+  useNetwork.setState({offline:true});
+  await useLyricsStore.getState().loadLyricsForTrack(track);
+  expect(useLyricsStore.getState().lyrics).toBeNull();
+  expect(useLyricsStore.getState().error).toMatch(/offline/);
+});

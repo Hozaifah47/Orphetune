@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct LyricsResult {
     pub synced: Option<String>,
     pub plain: Option<String>,
     pub instrumental: bool,
+    pub timing_offset_ms: u64,
 }
 
 #[derive(Deserialize, Debug)]
@@ -21,14 +22,49 @@ struct LrclibResponse {
 
 const USER_AGENT: &str = "Orphetune/0.1 (https://github.com/Hozaifah47/Orphetune)";
 
-/// Fetch lyrics from LRCLIB.
-/// First attempts GET https://lrclib.net/api/get.
-/// On 404, falls back to GET https://lrclib.net/api/search and picks the closest duration match (within 2s).
+fn select_match(items: Vec<LrclibResponse>, duration: f64, intro: f64) -> LyricsResult {
+    let candidates = items.into_iter().filter_map(|item| {
+        let length = item.duration?;
+        let difference = (length - duration).abs();
+        let after_intro = (length - (duration - intro)).abs();
+        let timed = item
+            .synced_lyrics
+            .as_ref()
+            .is_some_and(|text| !text.trim().is_empty());
+        let instrumental = item.instrumental.unwrap_or(false);
+        // Prefer timestamps for the complete recording, even when a shorter edition exists.
+        let (rank, distance, offset) = if difference <= 2.0 && (timed || instrumental) {
+            (0, difference, 0.0)
+        } else if timed && intro > 0.0 && intro < duration && after_intro <= 2.0 {
+            (1, after_intro, intro)
+        } else if item.plain_lyrics.is_some() && difference <= (duration * 0.1).max(2.0) {
+            (2, difference, 0.0)
+        } else {
+            return None;
+        };
+        Some((
+            rank,
+            distance,
+            LyricsResult {
+                synced: item.synced_lyrics.filter(|_| rank < 2 && timed),
+                plain: item.plain_lyrics,
+                instrumental,
+                timing_offset_ms: (offset * 1000.0).round() as u64,
+            },
+        ))
+    });
+    candidates
+        .min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)))
+        .map(|(_, _, result)| result)
+        .unwrap_or_default()
+}
+
 pub async fn fetch_lyrics(
     artist: &str,
     title: &str,
     album: &str,
     duration_s: f64,
+    intro_s: f64,
 ) -> Result<LyricsResult, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
@@ -36,7 +72,6 @@ pub async fn fetch_lyrics(
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
-    // 1. Try GET /api/get
     let get_url = "https://lrclib.net/api/get";
     let mut req = client
         .get(get_url)
@@ -62,10 +97,10 @@ pub async fn fetch_lyrics(
             synced: data.synced_lyrics,
             plain: data.plain_lyrics,
             instrumental: data.instrumental.unwrap_or(false),
+            timing_offset_ms: 0,
         });
     }
 
-    // 2. Fallback to GET /api/search
     let search_url = "https://lrclib.net/api/search";
     let mut segments = title.split(['|', '｜']).map(str::trim);
     let first = segments.next().unwrap_or(title);
@@ -91,55 +126,20 @@ pub async fn fetch_lyrics(
         .await
         .map_err(|e| e.to_string())?;
     let expected = normalize(song);
-    let mut matches: Vec<_> = items
+    let matches = items
         .into_iter()
-        .filter_map(|item| {
+        .filter(|item| {
             let performer = normalize(
                 item.artist_name
                     .strip_suffix(" - Topic")
                     .unwrap_or(&item.artist_name),
             );
-            if performer.is_empty()
-                || !identities.contains(&performer)
-                || normalize(&item.track_name) != expected
-            {
-                return None;
-            }
-            let difference = (item.duration? - duration_s).abs();
-            Some((difference, item))
+            !performer.is_empty()
+                && identities.contains(&performer)
+                && normalize(&item.track_name) == expected
         })
         .collect();
-    matches.sort_by(|(a, x), (b, y)| {
-        a.total_cmp(b)
-            .then_with(|| y.synced_lyrics.is_some().cmp(&x.synced_lyrics.is_some()))
-    });
-    for (difference, item) in matches {
-        if difference <= 2.0
-            && (item.synced_lyrics.is_some()
-                || item.plain_lyrics.is_some()
-                || item.instrumental == Some(true))
-        {
-            return Ok(LyricsResult {
-                synced: item.synced_lyrics,
-                plain: item.plain_lyrics,
-                instrumental: item.instrumental.unwrap_or(false),
-            });
-        }
-        if difference <= duration_s * 0.1 && item.plain_lyrics.is_some() {
-            return Ok(LyricsResult {
-                synced: None,
-                plain: item.plain_lyrics,
-                instrumental: false,
-            });
-        }
-    }
-
-    // No match found
-    Ok(LyricsResult {
-        synced: None,
-        plain: None,
-        instrumental: false,
-    })
+    Ok(select_match(matches, duration_s, intro_s))
 }
 
 fn normalize(name: &str) -> String {
@@ -203,12 +203,49 @@ fn read_local_lyrics(audio: &std::path::Path) -> Result<Option<String>, String> 
 mod tests {
     use super::*;
 
+    fn candidate(seconds: f64, timed: bool) -> LrclibResponse {
+        LrclibResponse {
+            artist_name: "Artist".into(),
+            track_name: "Song".into(),
+            duration: Some(seconds),
+            plain_lyrics: Some("line".into()),
+            synced_lyrics: timed.then(|| "[00:03]line".into()),
+            instrumental: None,
+        }
+    }
+
+    #[test]
+    fn aligns_only_the_matching_edition() {
+        let full = select_match(
+            vec![candidate(115.0, true), candidate(121.0, true)],
+            120.0,
+            5.0,
+        );
+        assert_eq!(full.timing_offset_ms, 0);
+        assert!(full.synced.is_some());
+        let short = select_match(
+            vec![candidate(120.0, false), candidate(115.0, true)],
+            120.0,
+            5.25,
+        );
+        assert_eq!(short.timing_offset_ms, 5250);
+        assert!(short.synced.is_some());
+        let unrelated = select_match(vec![candidate(110.0, true)], 120.0, 5.0);
+        assert!(unrelated.synced.is_none());
+        assert!(unrelated.plain.is_some());
+        assert!(select_match(vec![candidate(115.0, true)], 120.0, 0.0)
+            .synced
+            .is_none());
+    }
+
     #[tokio::test]
     #[ignore = "requires live LRCLIB access"]
     async fn matches_downloads_with_uploader_metadata() {
-        let timed = fetch_lyrics("Saregama Ghazal", "Yeh Dil Ye Pagal Dil Mera (Awargi) | Shaam-E-Ghazal | Ghulam Ali | Mohsin Naqvi | Romantic Ghazal", "", 418.536).await.unwrap();
+        let timed = fetch_lyrics("Saregama Ghazal", "Yeh Dil Ye Pagal Dil Mera (Awargi) | Shaam-E-Ghazal | Ghulam Ali | Mohsin Naqvi | Romantic Ghazal", "", 418.536, 6.86).await.unwrap();
         assert!(timed.synced.is_some());
-        let jagjit = fetch_lyrics("Saregama Music", "Kal Chaudhvin Ki Raat Thi with lyrics | कल चौदहवीं की रात थी | Jagjit Singh | Duniya Jise Kahte Hain", "", 391.128).await.unwrap();
-        assert!(jagjit.plain.is_some() || jagjit.synced.is_some());
+        let jagjit = fetch_lyrics("Saregama Music", "Kal Chaudhvin Ki Raat Thi with lyrics | कल चौदहवीं की रात थी | Jagjit Singh | Duniya Jise Kahte Hain", "", 391.128, 5.0).await.unwrap();
+        assert_eq!(timed.timing_offset_ms, 0);
+        assert!(jagjit.synced.is_some());
+        assert_eq!(jagjit.timing_offset_ms, 5000);
     }
 }

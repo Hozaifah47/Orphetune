@@ -28,6 +28,14 @@ def main():
                 expected = pixels
             else:
                 assert len(pixels) == 32 * 32 * 3 and pixels == expected
+        for extension in ("mp3", "m4a", "flac"):
+            audio = "opening." + extension
+            run("-f", "lavfi", "-i", "sine=duration=9", audio)
+            opening = run("-protocol_whitelist", "file", "-format_whitelist",
+                          "mp3,mov,mp4,m4a,3gp,3g2,mj2,ogg,flac,matroska,webm,wav,aac",
+                          "-i", audio, "-map", "0:a:0", "-t", "8", "-ac", "1", "-ar", "8000",
+                          "-f", "s16le", "pipe:1")
+            assert len(opening) == 128000 and any(opening), extension
         assert run("-i", "tagged.mp3", "-map", "0:a", "-f", "s16le", "-")
 
 
