@@ -88,7 +88,7 @@ jobs:
           $outDir = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'release-assets')
           Copy-Item $installer.FullName (Join-Path $outDir $installer.Name)
           $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
-          Set-Content -Encoding ascii -NoNewline (Join-Path $outDir 'SHA256SUMS-windows.txt') "$hash  $($installer.Name)`n"
+          Set-Content -Path (Join-Path $outDir 'SHA256SUMS-windows.txt') -Value "$hash  $($installer.Name)`n" -Encoding ascii -NoNewline
           Write-Output "Built $($installer.Name) ($($installer.Length) bytes) SHA-256: $hash"
           "RELEASE_DIR=$outDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - uses: actions/upload-artifact@v4
