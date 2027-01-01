@@ -4,7 +4,7 @@ For current scope see [the roadmap](ROADMAP.md) and [the verification log](../re
 
 The Ubuntu workflow runs frontend tests, Rust formatting and strict Clippy, offline native tests, Debian packaging, worker cleanup, media processing, dependency and installation checks, and desktop playback against a disposable library. The desktop workflow independently exercises the Windows installer and macOS application. The live lyrics provider test is opt-in locally.
 
-On `09f3cae`, both workflows passed across Ubuntu (run `53045536886`), macOS 15, and Windows 2022 (run `53045536907`). Orphetune’s own code is licensed under [MIT](../LICENSE). The application remains unsigned; platform code signing, macOS notarization, physical output-device listening checks, and final third-party binary provenance review for the prebuilt downloader remain open.
+On `09f3cae`, both workflows passed across Ubuntu (run `53045536886`), macOS 15, and Windows 2022 (run `53045536907`). Orphetune’s own code is licensed under [MIT](../LICENSE). Linux/Ubuntu `v0.1.0` is complete and tagged, including the `yt-dlp 2026.11.23` notice, source-archive, and upstream `SHA2-256SUMS` provenance audit (upstream Linux builds use the floating image `ghcr.io/yt-dlp/manylinux2014_x86_64-shared:latest`). The package remains unsigned; Windows/macOS signing, notarization, and manual physical listening checks are deferred.
 
 # Platform specification audit — 25 November 2026
 
