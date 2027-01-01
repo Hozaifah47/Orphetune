@@ -1,10 +1,10 @@
-# Release checks · 17 December 2026
+# Release checks · 1 January 2027
 
 For current scope see [the roadmap](ROADMAP.md) and [the verification log](../report.txt). The November findings below describe the original checkout. Several have since been fixed, including the startup crash, unrestricted library access, and stale lyrics results.
 
-The Ubuntu workflow runs frontend tests, Rust formatting and strict Clippy, offline native tests, Debian packaging, worker cleanup, dependency and installation checks, and desktop playback against a disposable library. The desktop workflow independently exercises the Windows installer and macOS application. The live lyrics provider test is opt-in locally.
+The Ubuntu workflow runs frontend tests, Rust formatting and strict Clippy, offline native tests, Debian packaging, worker cleanup, media processing, dependency and installation checks, and desktop playback against a disposable library. The desktop workflow independently exercises the Windows installer and macOS application. The live lyrics provider test is opt-in locally.
 
-The application remains unsigned. Platform testing and third-party distribution review are still in progress. Orphetune’s own code is licensed under [MIT](../LICENSE).
+On `09f3cae`, both workflows passed across Ubuntu (run `53045536886`), macOS 15, and Windows 2022 (run `53045536907`). Orphetune’s own code is licensed under [MIT](../LICENSE). The application remains unsigned; platform code signing, macOS notarization, physical output-device listening checks, and final third-party binary provenance review for the prebuilt downloader remain open.
 
 # Platform specification audit — 25 November 2026
 
